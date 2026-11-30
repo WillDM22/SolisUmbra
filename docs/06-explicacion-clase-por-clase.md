@@ -22,7 +22,7 @@ Los bloques de código son copias exactas de los archivos del proyecto.
 6. Paquete `juego.reglas`: los tres minijuegos y `Dificultad`, `Combate`, `MapaMazmorra`, `Partida`, eventos
 7. Paquete `juego.archivos`: `GestorArchivos`
 8. Paquete `juego.graficos`: sprites, dibujo medieval, imágenes de la interfaz (`src/ui`), fuentes y poses
-9. Paquetes `juego.recursos`, `juego.opciones`, `juego.ventana` y `juego.pantallas`: lo que se ve y se toca
+9. Paquetes `juego.recursos`, `juego.opciones`, `juego.ventana` y `juego.pantallas`: lo que se ve y se toca (incluye 9.12, la versión web)
 10. El motor del kit (lo mínimo que hay que saber)
 11. `PruebaJuego`: cómo se prueba todo sin abrir la ventana
 12. Una partida de punta a punta (recorrido completo)
@@ -877,7 +877,7 @@ public String getCodigo() {
 - `usaBarra`, `getDificultadBarra` y `esEscape` tienen un **valor por defecto** (la mayoría usa un minijuego, con dificultad normal, y no es un escape). Las hijas que sean distintas lo **sobrescriben** con `@Override`. (`usaBarra` conserva su nombre histórico, pero hoy significa "usa un minijuego").
 - `textoCalidad` es `protected`: lo usan las hijas para escribir "¡CRÍTICO!" o "Fallaste." antes del mensaje.
 
-**Polimorfismo:** `Combate` guarda una `Habilidad` y llama `habilidad.aplicar(...)`. No sabe (ni le importa) si es un arma, los puños o cuál de los seis hechizos: Java ejecuta la versión de la hija correcta.
+**Polimorfismo:** `Combate` guarda una `Habilidad` y llama `habilidad.aplicar(...)`. No sabe (ni le importa) si es un arma, los puños o cuál de los hechizos: Java ejecuta la versión de la hija correcta.
 
 ### 5.3 El arma y los puños (cuestan **energía**)
 
@@ -994,9 +994,9 @@ public class HabilidadPunos extends Habilidad {
 - Los puños son la opción **barata**: 2 de energía, daño `1 + Fuerza` (mucho menor que el arma) y una barra algo más fácil (`getDificultadBarra` mayor a 1). Sirven cuando no alcanza la energía para el arma.
 - La clase `Jugador` tiene **un `HabilidadArma` y un `HabilidadPunos` propios** (no están en la lista de hechizos): por eso no cuentan para el límite de 4.
 
-### 5.4 Los seis hechizos (cuestan **maná**)
+### 5.4 Los hechizos (cuestan **maná**)
 
-El repertorio de hechizos del héroe tiene **máximo 4**, elegidos entre estos seis. Cada hechizo es una clase hija de `Habilidad`:
+El repertorio de hechizos del héroe tiene **máximo 4** y **cada clase tiene los suyos** (ver 5.6). Hay 15 hechizos en total: los seis primeros que se describen acá y nueve más que se agregaron después (tabla al final de esta sección). Cada hechizo es una clase hija de `Habilidad`:
 
 ```java
 public class HabilidadCuracion extends Habilidad {
@@ -1223,9 +1223,25 @@ public class HabilidadVeneno extends Habilidad {
 
 - **Daga envenenada** (hechizo inicial del Pícaro): cuesta 3 de maná, hace un corte leve y deja al enemigo **envenenado** (`enemigo.envenenar(turnos, danioVeneno)`). El veneno pega más fuerte con más Destreza (`2 + Destreza / 2`) y un crítico lo alarga un turno.
 
+**Los nueve hechizos propios que se sumaron después.** Todos son hijas de `Habilidad` y reutilizan lo que el combate ya sabía hacer (daño, curación, veneno, guardia, energía), salvo uno: la **maldición** usa `Enemigo.debilitar`, un método nuevo que baja el daño del enemigo hasta un máximo de la mitad del original (así, lanzarla muchas veces no lo deja inofensivo).
+
+| Clase | Hechizo | Maná | Barra | Qué hace |
+|---|---|---|---|---|
+| Caballero | Golpe de escudo (`HabilidadEscudazo`) | 3 | sí | Daño físico (Fuerza × 3/4) y guardia: la mitad de daño esta ronda. |
+| Caballero | Grito de guerra (`HabilidadGrito`) | 3 | no | Recupera 6 de energía. |
+| Caballero | Segundo aliento (`HabilidadAliento`) | 5 | no | Cura un cuarto de la vida máxima (escala con la Fuerza). |
+| Mago | Canalizar (`HabilidadCanalizar`) | 0 | no | Paga 4 de vida (nunca baja de 1) y recupera 4 + Inteligencia de maná. |
+| Mago | Maldición (`HabilidadMaldicion`) | 4 | no | Baja el daño del enemigo en 2 + Inteligencia / 3, hasta la mitad del original. |
+| Druida | Zarzas (`HabilidadZarzas`) | 4 | sí | Daño leve y veneno de 4 turnos (2 + Inteligencia / 2 por turno). |
+| Druida | Piel de corteza (`HabilidadCorteza`) | 3 | no | Guardia y cura 2 + Inteligencia. |
+| Pícaro | Puñalada (`HabilidadPunalada`) | 4 | sí (difícil) | Gran daño con Destreza (2 + 2 × Destreza + daño físico / 2), crítico x3. |
+| Pícaro | Bolsa cortada (`HabilidadRobo`) | 3 | sí | Corte leve y roba 4 + Destreza de oro. |
+
+Se juega distinto con cada clase: el Caballero usa la energía y la guardia, el Mago cambia vida por maná y debilita a los enemigos, el Druida se cura y deja daño en el tiempo, y el Pícaro pega fuerte y roba oro.
+
 ### 5.5 `CatalogoHabilidades`
 
-**Para qué sirve:** crear un hechizo a partir de su código (`"GOLPE"` → un objeto `HabilidadGolpePotente`). Se necesita al **cargar** el archivo de guardado y al leer eventos, donde las habilidades aparecen como texto.
+**Para qué sirve:** crear un hechizo a partir de su código (`"GOLPE"` → un objeto `HabilidadGolpePotente`). Se necesita al **cargar** el archivo de guardado y al leer eventos, donde las habilidades aparecen como texto. Reúne los 15 hechizos del juego; cuáles aprende cada héroe lo decide su `Clase`.
 
 ```java
 public static String codigoPorOrden(int orden) {
@@ -1244,9 +1260,8 @@ public static String codigoPorOrden(int orden) {
     if (orden == 4) {
         return HabilidadSavia.CODIGO;
     }
-    if (orden == 5) {
-        return HabilidadVeneno.CODIGO;
-    }
+    // ... lo mismo hasta orden == 14 (Escudazo, Grito, Aliento, Canalizar, Maldición, Zarzas,
+    //     Corteza, Punalada y Robo)
     throw new IllegalArgumentException("orden inválido: " + orden);
 }
 ```
@@ -1279,22 +1294,20 @@ public static Habilidad crear(String codigo) {
     if (HabilidadSavia.CODIGO.equals(codigo)) {
         return new HabilidadSavia();
     }
-    if (HabilidadVeneno.CODIGO.equals(codigo)) {
-        return new HabilidadVeneno();
-    }
+    // ... lo mismo con los otros 9 hechizos
     throw new IllegalArgumentException("habilidad desconocida: " + codigo);
 }
 ```
 
 - Es una **clase de utilidad**: constructor privado, métodos `static`.
-- `codigoPorOrden(0..5)` define el **orden en que se ofrecen** los hechizos nuevos: Curación, Golpe, Escape, Tajo, Savia, Daga. Lo usa `Jugador.proximaHabilidadPorAprender` y el cofre (que se salta los que el héroe ya sabe).
+- `codigoPorOrden(0..14)` recorre los 15 hechizos del catálogo; lo usa `esValido`. El orden en que **cada héroe** aprende los suyos está en `Clase.getHechizo(0..3)`, no acá.
 - `esValido(codigo)` recorre el catálogo preguntando si el texto coincide con alguno.
 - `crear(codigo)` es una **fábrica** (patrón *Factory*): devuelve el objeto correcto según el texto. Con un código desconocido lanza `IllegalArgumentException`. Se compara con `HabilidadCuracion.CODIGO.equals(codigo)` y no al revés para que, si `codigo` fuera `null`, no se produzca un `NullPointerException`.
 - Las armas y los puños **no** están en el catálogo: no son hechizos.
 
 ### 5.6 `Clase` (un `enum` con datos)
 
-**Para qué sirve:** definir las **cuatro clases del héroe** (Caballero, Mago, Druida, Pícaro). Cada una trae sus atributos iniciales, su arma y su hechizo inicial.
+**Para qué sirve:** definir las **cuatro clases del héroe** (Caballero, Mago, Druida, Pícaro). Cada una trae sus atributos iniciales, su arma y sus **cuatro hechizos propios**, en el orden en que los aprende (el primero lo tiene desde el principio).
 
 Un `enum` es una lista **cerrada** de valores. A diferencia de las constantes enteras, cada valor puede llevar datos y métodos, y el compilador impide inventar uno que no existe.
 
@@ -1302,13 +1315,18 @@ Un `enum` es una lista **cerrada** de valores. A diferencia de las constantes en
 public enum Clase {
 
     CABALLERO("Caballero", "caballero", 5, 3, 1, "Espada", 7, 90, 2, 1,
-            HabilidadFuria.CODIGO, "Resistente y fuerte. Su espada pega duro pero cansa."),
+            HabilidadFuria.CODIGO, HabilidadEscudazo.CODIGO, HabilidadGrito.CODIGO, HabilidadAliento.CODIGO,
+            "Resistente y fuerte. Su espada pega duro pero cansa."),
     MAGO("Mago", "mago", 1, 3, 5, "Bastón", 3, 70, 2, 4,
-            HabilidadGolpePotente.CODIGO, "Frágil, con mucho maná. Su bastón recarga el maná."),
+            HabilidadGolpePotente.CODIGO, HabilidadCuracion.CODIGO, HabilidadCanalizar.CODIGO,
+            HabilidadMaldicion.CODIGO,
+            "Frágil, con mucho maná. Su bastón recarga el maná."),
     DRUIDA("Druida", "druida", 3, 3, 3, "Bastón de roble", 4, 100, 2, 2,
-            HabilidadSavia.CODIGO, "Equilibrado: pega y se cura con la magia de la naturaleza."),
+            HabilidadSavia.CODIGO, HabilidadCuracion.CODIGO, HabilidadZarzas.CODIGO, HabilidadCorteza.CODIGO,
+            "Equilibrado: pega y se cura con la magia de la naturaleza."),
     LADRON("Pícaro", "ladron", 2, 5, 2, "Dagas", 3, 150, 3, 2,
-            HabilidadVeneno.CODIGO, "Ágil: barra más lenta, críticos x3 y veneno.");
+            HabilidadVeneno.CODIGO, HabilidadPunalada.CODIGO, HabilidadRobo.CODIGO, HabilidadEscape.CODIGO,
+            "Ágil: barra más lenta, críticos x3 y veneno.");
 
     // Atributos de cada clase
     private final String nombre;
@@ -1321,11 +1339,14 @@ public enum Clase {
     private final int porcentajeArma;
     private final int criticoArma;
     private final int manaArma;
-    private final String hechizoInicial;
+    private final String hechizo1;
+    private final String hechizo2;
+    private final String hechizo3;
+    private final String hechizo4;
     private final String descripcion;
 ```
 
-Cada línea de arriba (por ejemplo `CABALLERO("Caballero", "caballero", 5, 3, 1, "Espada", 7, 90, 2, 1, ...)`) **crea un objeto** de la clase: los valores entre paréntesis son, en orden, nombre, sprite, Fuerza, Destreza, Inteligencia, nombre del arma, energía que cuesta, porcentaje de daño, multiplicador de crítico, maná que devuelve, código del hechizo inicial y descripción.
+Cada línea de arriba (por ejemplo `CABALLERO("Caballero", "caballero", 5, 3, 1, "Espada", 7, 90, 2, 1, ...)`) **crea un objeto** de la clase: los valores entre paréntesis son, en orden, nombre, sprite, Fuerza, Destreza, Inteligencia, nombre del arma, energía que cuesta, porcentaje de daño, multiplicador de crítico, maná que devuelve, los códigos de sus cuatro hechizos (en el orden en que se aprenden) y descripción.
 
 ```java
 public HabilidadArma crearArma() {
@@ -1364,8 +1385,27 @@ public static Clase porOrden(int orden) {
 }
 ```
 
+```java
+public String getHechizo(int orden) {
+    if (orden == 0) {
+        return hechizo1;
+    }
+    if (orden == 1) {
+        return hechizo2;
+    }
+    if (orden == 2) {
+        return hechizo3;
+    }
+    if (orden == 3) {
+        return hechizo4;
+    }
+    throw new IllegalArgumentException("orden de hechizo inválido: " + orden);
+}
+```
+
 - `crearArma()` devuelve **un arma nueva** para cada héroe (así dos héroes no comparten el mismo objeto).
 - `porCodigo("MAGO")` convierte el texto del archivo de guardado en la clase. Usa `Clase.valueOf(codigo)`, que lanza `IllegalArgumentException` si el texto no existe; ese error se **atrapa con `try/catch`** y se devuelve `null`, para que un archivo dañado no tire el juego.
+- `getHechizo(0..3)` devuelve el código del hechizo número `orden` de la clase, en el orden en que se aprende. Igual que `porOrden`, usa `if` encadenados para no usar arreglos.
 - `porOrden(0..3)` da la clase en el orden de la pantalla de elección. Se escribe con `if` encadenados (en lugar de `values()[orden]`) para **no usar arreglos**, como pide la cátedra.
 
 ### 5.7 `EstadoVeneno` (composición)
@@ -1751,8 +1791,8 @@ public String proximaHabilidadPorAprender() {
     if (habilidades.tamanio() >= MAX_HABILIDADES) {
         return null;
     }
-    for (int i = 0; i < CatalogoHabilidades.CANTIDAD; i++) {
-        String codigo = CatalogoHabilidades.codigoPorOrden(i);
+    for (int i = 0; i < Clase.HECHIZOS; i++) {
+        String codigo = clase.getHechizo(i);
         if (!conoceHabilidad(codigo)) {
             return codigo;
         }
@@ -1763,7 +1803,7 @@ public String proximaHabilidadPorAprender() {
 
 - `aprenderHabilidad`: rechaza `null`; devuelve `false` si el héroe **ya la conoce** o si el repertorio **ya está lleno** (4); si no, la agrega a la lista y devuelve `true`.
 - `conoceHabilidad(codigo)`: recorre la lista con un `for` y `obtener(i)` comparando códigos.
-- `proximaHabilidadPorAprender()`: devuelve `null` si **ya tiene 4 hechizos** (no hay lugar) y, si no, recorre el **catálogo** en orden y devuelve el código del primer hechizo que todavía no conoce (o `null` si ya los sabe todos). La usa el cofre.
+- `proximaHabilidadPorAprender()`: devuelve `null` si **ya tiene 4 hechizos** (no hay lugar) y, si no, recorre los **hechizos de su clase** en orden (`clase.getHechizo(i)`) y devuelve el código del primero que todavía no conoce (o `null` si ya los sabe todos). La usa el cofre.
 
 ---
 
@@ -3444,7 +3484,7 @@ public EventoNarrativo crearEventoCofre() {
 }
 ```
 
-El **cofre** no sale del archivo de eventos: se arma en el código, porque su primera opción **depende del estado del héroe**: enseña el próximo hechizo del catálogo que le falta (`proximaHabilidadPorAprender`), o, si el repertorio ya está lleno (4) o los sabe todos, da +1 de Inteligencia. Las otras dos opciones son fijas (20 de oro; una poción que da vida y maná). Ver cómo se arma la lista de opciones con `agregar`: **todo evento es una lista enlazada de opciones, cada una con una lista enlazada de efectos**.
+El **cofre** no sale del archivo de eventos: se arma en el código, porque su primera opción **depende del estado del héroe**: enseña el próximo hechizo **de su clase** que le falta (`proximaHabilidadPorAprender`), o, si el repertorio ya está lleno (4) o los sabe todos, da +1 de Inteligencia. Las otras dos opciones son fijas (20 de oro; una poción que da vida y maná). Ver cómo se arma la lista de opciones con `agregar`: **todo evento es una lista enlazada de opciones, cada una con una lista enlazada de efectos**.
 
 ```java
 public String sumarDerrotado() {
@@ -4294,17 +4334,32 @@ Reúne los objetos que **comparten todas las pantallas**: el gestor de archivos,
 ```java
 public class Main {
 
-    // Punto de entrada: abre la ventana con el menú principal.
-    // Las carpetas "datos" (eventos.txt, guardado.txt y opciones.txt) y "assets" (imágenes opcionales)
-    // están en la raíz del proyecto.
     public static void main(String[] args) {
-        Recursos recursos = new Recursos("datos", "assets");
-        VentanaJuego.abrir("Solis Umbra", recursos.getOpciones(), new EscenaMenu(recursos));
+        String base = System.getProperty("solis.base");
+        String prefijo = (base == null || base.isEmpty()) ? "" : base + File.separator;
+        if (Boolean.getBoolean("solis.web")) {
+            copiarEventosDelJar(prefijo + "datos");
+        }
+        Recursos recursos = new Recursos(prefijo + "datos", prefijo + "assets");
+        Escena inicial = new EscenaMenu(recursos);
+        if (Boolean.getBoolean("solis.web")) {
+            recursos.getOpciones().setResolucion(Opciones.PANTALLA_COMPLETA);
+            inicial = new EscenaCarga(recursos, inicial);
+        }
+        VentanaJuego.abrir("Solis Umbra", recursos.getOpciones(), inicial);
     }
 }
 ```
 
+(Se muestra el cuerpo de `main`; el método privado `copiarEventosDelJar` se explica en 9.12.)
+
 Crea los recursos (que leen también `opciones.txt`) y abre **nuestra propia ventana** (`VentanaJuego`, ver 9.11) con el menú como escena inicial. Se hizo una ventana propia porque la `Ventana` del kit tiene un tamaño fijo y no puede cambiar de modo de pantalla ni aplicar brillo.
+
+Las dos propiedades del sistema permiten usar **el mismo código** en tres lugares sin tocar las reglas del juego:
+
+- Sin propiedades (ejecutar desde VS Code o con `compilar.bat`): las carpetas `datos` y `assets` están en la raíz del proyecto.
+- `solis.base` (el `.exe` que arma `crear-exe.bat`): carpeta de la aplicación, de donde se leen `datos` y `assets`.
+- `solis.web=true` y `solis.base=/files` (la versión del navegador, ver 9.12): se guarda en `/files`, se copian los eventos desde el `.jar`, se arranca en pantalla completa y se pasa primero por `EscenaCarga`.
 
 ### 9.3 `Hud` y `Adornos`
 
@@ -5405,9 +5460,9 @@ private void configurarPuntero() {
         g2.drawImage(original, 0, 0, ancho, alto, null);
         g2.dispose();
 
-        // El punto activo (el que "hace click") es la esquina superior izquierda
+        // El punto activo (el que "hace click") es el CENTRO del dibujo: se apunta con el medio de la luna
         Image imagen = lienzo;
-        punteroPropio = kit.createCustomCursor(imagen, new Point(0, 0), "punteroJuego");
+        punteroPropio = kit.createCustomCursor(imagen, new Point(ancho / 2, alto / 2), "punteroJuego");
         panel.setCursor(punteroPropio);
     } catch (Exception e) {
         System.err.println("No se pudo preparar el puntero personalizado: " + e.getMessage());
@@ -5416,8 +5471,214 @@ private void configurarPuntero() {
 ```
 
 - `configurarIcono` recorta el borde transparente de `ico.png` (`ImagenesUi.recortada`) y lo dibuja en un lienzo de 128×128 con interpolación de calidad. Además intenta ponerlo en la barra de tareas con `Taskbar`; si el sistema no lo permite, se sigue con el ícono de la ventana.
-- `configurarPuntero` pregunta al sistema cuál es el tamaño de puntero más grande que admite (`getBestCursorSize`; en Windows suele ser 32×32), achica la imagen **manteniendo la proporción** y la pone en un lienzo transparente de ese tamaño. El "punto activo" (donde cuenta el click) es la esquina superior izquierda. Si algo falla, se avisa por consola y se queda el puntero normal: **el juego nunca se cae por un recurso gráfico**.
+- `configurarPuntero` pregunta al sistema cuál es el tamaño de puntero más grande que admite (`getBestCursorSize`; en Windows suele ser 32×32), achica la imagen **manteniendo la proporción** y la pone en un lienzo transparente de ese tamaño. El "punto activo" (donde cuenta el click) es el **centro** del dibujo, para que se apunte con el medio de la luna y no con una esquina vacía del archivo. Si algo falla, se avisa por consola y se queda el puntero normal: **el juego nunca se cae por un recurso gráfico**.
 - Al dibujar cada cuadro (`dibujarCuadro`) se activa `KEY_INTERPOLATION = BILINEAR`, para que el arte se vea suave cuando la ventana lo agranda.
+
+
+### 9.12 La versión web (itch.io)
+
+**Para qué sirve:** que cualquier persona juegue desde el navegador con solo abrir un link, sin instalar nada. No se reescribió el juego: el **mismo `.jar`** corre dentro de la página gracias a **CheerpJ**, una máquina virtual de Java hecha en WebAssembly (el navegador "finge" ser una JVM). Todo lo que cambia respecto de la versión de escritorio se activa con la propiedad `solis.web` y está contenido en pocos lugares; las reglas, las estructuras y las pantallas son las mismas.
+
+**Cómo se arma:** `crear-web.bat` (o `crear-web.sh`) compila con `--release 11`, copia `src/ui` (sin las maquetas de `GuiaP`, que el juego no usa) y `datos/eventos.txt` adentro del `.jar`, genera la lista de imágenes con `web/ListarImagenes.java` y deja todo en `SolisUmbra-web.zip` con `index.html` en la raíz, que es lo que pide itch.io (opción *This file will be played in the browser*).
+
+**Qué hay en el navegador que no hay en la PC** (y por qué el código lo tiene en cuenta):
+
+| Diferencia | Consecuencia en el código |
+|---|---|
+| La única carpeta donde se puede escribir es `/files` (se conserva entre visitas, está en el navegador) | `solis.base=/files`: ahí viven `guardado.txt` y `opciones.txt` |
+| Los archivos del juego se leen desde dentro del `.jar` | `Main.copiarEventosDelJar` copia `eventos.txt` a `/files/datos` al arrancar |
+| Leer y achicar una imagen la primera vez tarda mucho más | `EscenaCarga` las lee todas antes del menú |
+| Dibujar con cada imagen agrandada es muy lento | El juego se dibuja siempre en 1024×640 (ver abajo) |
+| El administrador de ventanas es de CheerpJ: ubica la ventana solo y no deja cambiar bordes | "Pantalla completa" **maximiza** la ventana en vez de cerrarla y reabrirla |
+| Cambiar el modo de pantalla desacomoda la ventana de CheerpJ | `EscenaOpciones` no muestra la fila "Resolución" cuando `solis.web` está activo (la web siempre va maximizada) |
+| El navegador puede no tener la barra de tareas ni los punteros personalizados del sistema | Los `catch` de `configurarIcono` y `configurarPuntero` también capturan `LinkageError`, así que si algo no existe se sigue sin eso |
+
+#### `Main.copiarEventosDelJar`
+
+```java
+private static void copiarEventosDelJar(String carpeta) {
+    new File(carpeta).mkdirs();
+    try (InputStream entrada = Main.class.getResourceAsStream("/datos/eventos.txt")) {
+        if (entrada == null) {
+            return;
+        }
+        try (FileOutputStream salida = new FileOutputStream(new File(carpeta, "eventos.txt"))) {
+            byte[] buffer = new byte[4096];
+            int leidos = entrada.read(buffer);
+            while (leidos != -1) {
+                salida.write(buffer, 0, leidos);
+                leidos = entrada.read(buffer);
+            }
+        }
+    } catch (IOException e) {
+        System.err.println("No se pudieron copiar los eventos: " + e.getMessage());
+    }
+}
+```
+
+`getResourceAsStream` lee un archivo que está **dentro del `.jar`**; el `try` con recursos cierra los dos flujos solos. Se copia de a bloques de 4096 bytes: `read` devuelve cuántos bytes leyó, o `-1` al terminar. Si el archivo no está o no se puede copiar, no pasa nada: `GestorArchivos` ya tiene sus eventos de respaldo.
+
+#### `EscenaCarga`
+
+Es una `Escena` más, que solo existe en la web. Su trabajo es **leer todas las imágenes de antemano**, de a una por cuadro, mientras muestra una barra de progreso, y después pasar al menú.
+
+```java
+@Override
+public void actualizar(double dt) {
+    if (!listaLeida) {
+        leerLista();
+        listaLeida = true;
+        return;
+    }
+    if (cargadas >= rutas.tamanio()) {
+        getContexto().irA(siguiente);
+        return;
+    }
+    precargar(rutas.obtener(cargadas));
+    cargadas++;
+}
+```
+
+- `leerLista` lee `ui/lista.txt` (una ruta por línea, generada por `ListarImagenes`) y la guarda en una `ListaEnlazada<String>`.
+- Cada llamada a `actualizar` precarga **una sola** imagen y avanza el contador. Así la ventana sigue dibujando la barra entre imagen e imagen en vez de congelarse.
+- `precargar` deja lista la imagen en el caché de `ImagenesUi`. Para los personajes y los fondos también prepara la versión **achicada** que usa el juego, dibujándola una vez sobre un lienzo de 1×1 píxel (que no se ve): así el trabajo de achicar se hace acá y no en medio de un combate.
+- Si falta `lista.txt` (por ejemplo al ejecutar en la PC), `siguiente` se muestra de inmediato.
+
+#### `VentanaJuego` en modo web
+
+**1. Siempre se dibuja a tamaño real.** Agrandar el juego en cada cuadro (cada imagen, cada letra) era demasiado lento dentro del navegador. La solución fue que **el juego nunca se agranda**: queda en 1024×640, centrado, y lo que sobra de la ventana se rellena con el fondo del dungeon. Para que ese relleno no cueste nada por cuadro, vive en **otro panel** (el contenedor) que casi nunca se vuelve a pintar: solo cuando cambia el tamaño de la ventana.
+
+```java
+private JPanel crearContenedorWeb() {
+    final JPanel contenedor = new JPanel(null) {
+        private BufferedImage relleno;
+
+        @Override
+        public Dimension getPreferredSize() {
+            return panel.getPreferredSize();
+        }
+
+        // Pone el juego en su tamaño preferido (o más chico si la ventana no alcanza), centrado
+        @Override
+        public void doLayout() {
+            Dimension deseado = panel.getPreferredSize();
+            double f = Math.min(1.0, Math.min((double) getWidth() / deseado.width,
+                    (double) getHeight() / deseado.height));
+            int ancho = Math.max(1, (int) Math.round(deseado.width * f));
+            int alto = Math.max(1, (int) Math.round(deseado.height * f));
+            panel.setBounds((getWidth() - ancho) / 2, (getHeight() - alto) / 2, ancho, alto);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (relleno == null || relleno.getWidth() != getWidth() || relleno.getHeight() != getHeight()) {
+                relleno = crearRellenoWeb(getWidth(), getHeight());
+            }
+            g.drawImage(relleno, 0, 0, null);
+        }
+    };
+    contenedor.setBackground(Color.BLACK);
+    contenedor.add(panel);
+    return contenedor;
+}
+```
+
+- `getPreferredSize` y `doLayout` reemplazan al administrador de diseño: el panel del juego se pone en su tamaño preferido (o más chico, con la misma proporción, si la ventana no alcanza) y **centrado**.
+- `paintComponent` dibuja el relleno, que se arma una sola vez por tamaño de ventana.
+- `Escalado` no cambió: como el panel del juego mide justo el tamaño del juego, el factor es 1,0 y el mouse (que llega relativo a ese panel) queda alineado sin cuentas extra.
+
+```java
+private BufferedImage crearRellenoWeb(int ancho, int alto) {
+    BufferedImage fondo = new BufferedImage(Math.max(1, ancho), Math.max(1, alto), BufferedImage.TYPE_INT_RGB);
+    Graphics2D g = fondo.createGraphics();
+    g.setColor(Color.BLACK);
+    g.fillRect(0, 0, ancho, alto);
+    BufferedImage origen = ui.obtener("Fondos/FondoDungeon.png");
+    if (origen != null) {
+        double f = Math.max((double) ancho / origen.getWidth(), (double) alto / origen.getHeight());
+        int w = (int) Math.ceil(origen.getWidth() * f);
+        int h = (int) Math.ceil(origen.getHeight() * f);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(origen, (ancho - w) / 2, (alto - h) / 2, w, h, null);
+        g.setColor(Color.BLACK);
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.55f));
+        g.fillRect(0, 0, ancho, alto);
+    }
+    g.dispose();
+    return fondo;
+}
+```
+
+El relleno es `Fondos/FondoDungeon.png` agrandado hasta **cubrir** todo el espacio sin deformarse (se usa el factor mayor de los dos y se recorta lo que sobra) y oscurecido con una capa negra de 55 % para que el juego se distinga encima.
+
+**2. Ventana más chica que el juego.** Si la pantalla no alcanza para 1024×640, el panel se achica. Para no achicar cada imagen por separado en cada cuadro, el juego se dibuja primero en una imagen de 1024×640 y esa imagen se achica **una sola vez**:
+
+```java
+private void dibujarAgrandadoEnWeb(Graphics2D g2) {
+    if (cuadro == null) {
+        cuadro = new BufferedImage(ANCHO_LOGICO, ALTO_LOGICO, BufferedImage.TYPE_INT_RGB);
+    }
+    Graphics2D gc = cuadro.createGraphics();
+    gc.setColor(Color.BLACK);
+    gc.fillRect(0, 0, ANCHO_LOGICO, ALTO_LOGICO);
+    gc.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    gc.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+    gc.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+    gc.clipRect(0, 0, ANCHO_LOGICO, ALTO_LOGICO);
+    motor.dibujar(gc);
+    gc.dispose();
+    g2.drawImage(cuadro, escalado.getDesplazamientoX(), escalado.getDesplazamientoY(),
+            escalado.getAnchoDibujado(), escalado.getAltoDibujado(), null);
+}
+```
+
+**3. "Pantalla completa" maximiza.** En la PC, cambiar de modo cierra y reabre la ventana; en el navegador eso no funciona, así que se usa siempre la misma ventana:
+
+```java
+private void aplicarResolucionWeb() {
+    marco.setResizable(true);
+    if (opciones.esPantallaCompleta()) {
+        if (!marco.isVisible()) {
+            fijarTamanioPanel(1.0);
+            marco.pack();
+            marco.setVisible(true);
+        }
+        marco.setExtendedState(JFrame.MAXIMIZED_BOTH);
+    } else {
+        marco.setExtendedState(JFrame.NORMAL);
+        Rectangle util = areaUtil();
+        // La barra de título de la ventana ocupa unos 24 píxeles de alto
+        double factor = escalado.limitarFactor(util.width, util.height - 24, opciones.getFactorVentana());
+        fijarTamanioPanel(factor);
+        marco.pack();
+        if (!marco.isVisible()) {
+            marco.setVisible(true);
+        }
+    }
+    panel.requestFocusInWindow();
+    motor.getEntrada().soltarMouse();
+}
+```
+
+`index.html` además aprieta solo el botón de maximizar de la ventana de CheerpJ al arrancar, para que el juego se abra ya ocupando todo el cuadro de la página.
+
+**4. El click.** En el navegador a veces se pierde el aviso de "botón soltado". Por eso `mousePressed` empieza con `entrada.soltarMouse()`: cada apretón se cuenta como un click nuevo, aunque el anterior no se haya cerrado.
+
+**5. Depuración (F3).** Solo en la web, `F3` dibuja una cruz roja donde el juego cree que está el mouse y un texto con las coordenadas. Sirve para comprobar que el puntero y el click coinciden.
+
+#### `index.html` (en `web/`)
+
+1. Carga el cargador de CheerpJ y muestra un aviso de "Cargando".
+2. `cheerpjInit` con Java 17 y las dos propiedades (`solis.web=true`, `solis.base=/files`); `disableScaling:true` para que el navegador no reescale la pantalla.
+3. `cheerpjCreateDisplay` crea la pantalla donde CheerpJ dibuja las ventanas de Java.
+4. `maximizarVentana` espera a que aparezca la ventana "Solis Umbra" y aprieta su botón de maximizar.
+5. `cheerpjRunJar` ejecuta `SolisUmbra.jar` (la ruta sale de la carpeta de la página, porque en itch.io el juego no está en la raíz del servidor).
+6. Si algo falla, se muestra un mensaje con qué hacer.
+
+**Lo que no se puede probar sin navegador:** CheerpJ solo corre en la página. Por eso la parte de Java se probó ejecutando el mismo `.jar` con `-Dsolis.web=true` en una pantalla virtual, y el resto (cargador, maximizado, velocidad) se verificó jugando en itch.io. Los defectos que fueron apareciendo están contados en `07-historial-de-errores.md`.
+
+**Por qué se hizo así (para la defensa):** la consigna pide un juego en Java con estructuras propias; la versión web **no cambia nada de eso**: es el mismo programa. Solo se añadieron pantallas y ajustes de ventana específicos del navegador, aislados detrás de una propiedad, para que la versión de escritorio siga igual (los 550 controles de `PruebaJuego` pasan en ambas).
 
 
 ## 10. El motor del kit (lo mínimo que hay que saber)
@@ -5439,7 +5700,7 @@ Como las escenas solo dependen de `Escena` y `Entrada`, **se pueden probar sin v
 
 ## 11. `PruebaJuego`: cómo se prueba todo sin abrir la ventana
 
-`juego/pruebas/PruebaJuego.java` ejecuta **403 comprobaciones** automáticas. Se corre con `java -cp out juego.pruebas.PruebaJuego`. Imprime solo las que fallan y al final el total.
+`juego/pruebas/PruebaJuego.java` ejecuta **550 comprobaciones** automáticas. Se corre con `java -cp out juego.pruebas.PruebaJuego`. Imprime solo las que fallan y al final el total.
 
 La función clave es:
 

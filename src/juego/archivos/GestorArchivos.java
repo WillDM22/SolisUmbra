@@ -19,6 +19,8 @@ import juego.reglas.EventoNarrativo;
 import juego.reglas.MapaMazmorra;
 import juego.reglas.OpcionEvento;
 import juego.reglas.Partida;
+import juego.reglas.Ranking;
+import juego.reglas.RegistroRanking;
 import juego.reglas.Registro;
 import utilidades.Tokenizador;
 
@@ -26,14 +28,16 @@ import utilidades.Tokenizador;
 //   guardado.txt -> la partida (se escribe con PrintWriter y se lee con BufferedReader)
 //   eventos.txt  -> los eventos narrativos del juego (se leen con BufferedReader)
 //   opciones.txt -> resolución, brillo y tamaño del texto
+//   ranking.txt  -> las mejores partidas (una línea por partida, campos separados por |)
 // Si un archivo falta o está dañado el juego NO se rompe: cargar() devuelve null y los eventos usan un respaldo.
 public class GestorArchivos {
 
     // Constantes
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
     private static final String NOMBRE_GUARDADO = "guardado.txt";
     private static final String NOMBRE_EVENTOS = "eventos.txt";
     private static final String NOMBRE_OPCIONES = "opciones.txt";
+    private static final String NOMBRE_RANKING = "ranking.txt";
 
     // Atributos
     private final String carpeta;
@@ -57,6 +61,10 @@ public class GestorArchivos {
 
     public String rutaOpciones() {
         return carpeta + File.separator + NOMBRE_OPCIONES;
+    }
+
+    public String rutaRanking() {
+        return carpeta + File.separator + NOMBRE_RANKING;
     }
 
     // Guardado
@@ -179,6 +187,60 @@ public class GestorArchivos {
             // ídem
         }
         return opciones;
+    }
+
+    // Ranking
+    // Escribe ranking.txt: una línea por partida, de mejor a peor:
+    //   puntaje|CLASE|lugares|derrotados|victoria(1 o 0)|semilla
+    public boolean guardarRanking(Ranking ranking) {
+        new File(carpeta).mkdirs();
+        try (PrintWriter salida = new PrintWriter(new OutputStreamWriter(new FileOutputStream(rutaRanking()), "UTF-8"))) {
+            ListaEnlazada<RegistroRanking> tabla = ranking.mejores();
+            for (int i = 0; i < tabla.tamanio(); i++) {
+                RegistroRanking r = tabla.obtener(i);
+                salida.println(r.getPuntaje() + "|" + r.getClase().name() + "|" + r.getLugares() + "|"
+                        + r.getDerrotados() + "|" + (r.esVictoria() ? 1 : 0) + "|" + r.getSemilla());
+            }
+            return !salida.checkError();
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    // Lee ranking.txt. Las líneas dañadas se saltean (no rompen el juego) y si el archivo falta el ranking queda vacío.
+    public Ranking cargarRanking() {
+        Ranking ranking = new Ranking();
+        ListaEnlazada<String> lineas = leerLineas(rutaRanking());
+        if (lineas == null) {
+            return ranking;
+        }
+        for (int i = 0; i < lineas.tamanio(); i++) {
+            RegistroRanking registro = interpretarRegistro(lineas.obtener(i));
+            if (registro != null) {
+                ranking.agregar(registro);
+            }
+        }
+        return ranking;
+    }
+
+    // Convierte una línea del archivo en un registro; devuelve null si está dañada
+    public RegistroRanking interpretarRegistro(String linea) {
+        try {
+            Tokenizador t = new Tokenizador(linea.trim(), '|');
+            int puntaje = Integer.parseInt(t.siguiente());
+            Clase clase = Clase.valueOf(t.siguiente());
+            int lugares = Integer.parseInt(t.siguiente());
+            int derrotados = Integer.parseInt(t.siguiente());
+            String victoria = t.siguiente();
+            long semilla = Long.parseLong(t.siguiente());
+            if (!victoria.equals("0") && !victoria.equals("1")) {
+                return null;
+            }
+            return new RegistroRanking(puntaje, clase, lugares, derrotados, victoria.equals("1"), semilla);
+        } catch (RuntimeException e) {
+            // faltan campos, número mal escrito, clase desconocida o valores negativos
+            return null;
+        }
     }
 
     // Eventos

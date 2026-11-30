@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solis Umbra</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0a10; color: #d8cfae; font-family: Georgia, serif; overflow: hidden; }
+  #pantalla { position: fixed; inset: 0; }
+  #aviso { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+           text-align: center; padding: 24px; pointer-events: none; }
+  #aviso h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 2px; }
+  #aviso p { margin: 4px 0; max-width: 520px; line-height: 1.4; }
+</style>
+<!-- CheerpJ: máquina virtual de Java que corre dentro del navegador (WebAssembly) -->
+<script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script>
+</head>
+<body>
+<div id="pantalla"></div>
+<div id="aviso">
+  <h1>Solis Umbra</h1>
+  <p id="mensaje">Cargando el juego... La primera vez puede tardar un poco (se descarga el motor de Java).</p>
+</div>
+<script type="module">
+  const aviso = document.getElementById("aviso");
+  const mensaje = document.getElementById("mensaje");
+  // CheerpJ muestra el juego dentro de una ventana con barra de título, que arranca en tamaño normal. El juego pide
+  // maximizarse, pero por si CheerpJ no lo acepta, esta función espera a que aparezca la ventana y, si no ocupa todo el
+  // cuadro de la página, aprieta su botón de maximizar (el del medio de los tres de la barra, a 28 px del borde derecho).
+  function maximizarVentana(pantalla) {
+    let intentos = 0;
+    const reloj = setInterval(() => {
+      if (++intentos > 60) { clearInterval(reloj); return; }
+      const titulo = [...pantalla.querySelectorAll("*")].find(e => e.childElementCount === 0 && e.textContent.trim() === "Solis Umbra");
+      if (!titulo) return;
+      let barra = titulo;
+      while (barra && barra !== pantalla && barra.getBoundingClientRect().width < 900) barra = barra.parentElement;
+      if (!barra || barra === pantalla) return;
+      clearInterval(reloj);
+      const r = barra.getBoundingClientRect();
+      if (r.width >= pantalla.clientWidth - 4) return; // ya ocupa todo el cuadro
+      const x = r.right - 28, y = r.top + 10;
+      const objetivo = document.elementFromPoint(x, y);
+      if (!objetivo || !barra.contains(objetivo)) return;
+      for (const tipo of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+        const Evento = tipo.startsWith("pointer") ? PointerEvent : MouseEvent;
+        objetivo.dispatchEvent(new Evento(tipo, { bubbles: true, cancelable: true, view: window, button: 0, clientX: x, clientY: y }));
+      }
+    }, 500);
+  }
+
+  try {
+    // Carpeta donde está este index.html dentro del servidor (en itch.io no es la raíz).
+    const carpeta = location.pathname.replace(/[^/]*$/, "");
+    await cheerpjInit({
+      version: 17,
+      status: "none",
+      // Sin escalado para pantallas de alta densidad: se dibujan menos píxeles y el juego anda más fluido.
+      disableScaling: true,
+      // solis.web: avisa al juego que corre en el navegador.
+      // solis.base: carpeta donde se pueden guardar archivos (el navegador la conserva entre visitas).
+      javaProperties: ["solis.web=true", "solis.base=/files"]
+    });
+    const pantalla = document.getElementById("pantalla");
+    cheerpjCreateDisplay(-1, -1, pantalla);
+    // El juego lee el tamaño del cuadro de la página en /str/pantalla.txt (para su pantalla completa). Se vuelve a
+    // escribir cada vez que cambia: al agrandar la ventana del navegador o al usar el botón de pantalla completa de itch.io.
+    const publicarTamanio = () => {
+      cheerpOSAddStringFile("/str/pantalla.txt", Math.round(pantalla.clientWidth) + "," + Math.round(pantalla.clientHeight));
+    };
+    publicarTamanio();
+    window.addEventListener("resize", publicarTamanio);
+    // Cuando la ventana del juego aparece, se oculta el cartel de carga.
+    setTimeout(() => { aviso.style.display = "none"; }, 6000);
+    maximizarVentana(pantalla);
+    await cheerpjRunJar("/app" + carpeta + "SolisUmbra.jar");
+  } catch (error) {
+    aviso.style.display = "flex";
+    aviso.style.pointerEvents = "auto";
+    mensaje.textContent = "No se pudo iniciar el juego en este navegador (" + error + "). Probá con Chrome o Edge actualizados, o descargá la versión para Windows.";
+  }
+</script>
+</body>
+</html>

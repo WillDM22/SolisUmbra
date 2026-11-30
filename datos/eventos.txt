@@ -3,7 +3,8 @@
 #   EVENTO|título|relato
 #   OPCION|texto del botón|EFECTO:valor;EFECTO:valor|texto del resultado
 # Efectos posibles: VIDA, MANA, ORO, FUERZA, DESTREZA, INTELIGENCIA (con un número, puede ser negativo),
-#                   HABILIDAD (CURACION, GOLPE, ESCAPE, FURIA, SAVIA o VENENO; si el héroe ya tiene 4 hechizos no la aprende)
+#                   HABILIDAD (cualquiera de los 15 hechizos: CURACION, GOLPE, ESCAPE, FURIA, SAVIA, VENENO, ESCUDAZO, GRITO,
+#                              ALIENTO, CANALIZAR, MALDICION, ZARZAS, CORTEZA, PUNALADA o ROBO; si el héroe ya tiene 4 hechizos no la aprende)
 #                   y COMBATE (ESQUELETO, LOBO, BRUJO, GOBLIN, ARANA, GOLEM o ESPECTRO).
 # Una opción con ORO negativo solo se puede elegir si el jugador tiene ese oro.
 # Las líneas que empiezan con # y las líneas vacías se ignoran.

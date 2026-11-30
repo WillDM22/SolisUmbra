@@ -9,6 +9,7 @@ public abstract class Enemigo {
     private int vidaMaxima;
     private int vida;
     private int danio;
+    private int danioReducido;
     private final int recompensaOro;
     private int acciones;
     private final EstadoVeneno veneno = new EstadoVeneno();
@@ -59,6 +60,22 @@ public abstract class Enemigo {
         int real = Math.min(vida, cantidad);
         vida = vida - real;
         return real;
+    }
+
+    // Maldición: baja el daño del enemigo durante este combate. Nunca lo reduce más de la mitad del original,
+    // así que lanzarla muchas veces no lo vuelve inofensivo. Devuelve cuánto bajó realmente.
+    public int debilitar(int cantidad) {
+        if (cantidad < 0) {
+            throw new IllegalArgumentException("la reducción no puede ser negativa: " + cantidad);
+        }
+        int original = danio + danioReducido;
+        int aplicada = Math.min(cantidad, original / 2 - danioReducido);
+        if (aplicada <= 0) {
+            return 0;
+        }
+        danio = danio - aplicada;
+        danioReducido = danioReducido + aplicada;
+        return aplicada;
     }
 
     // Veneno (lo aplica la Daga envenenada del héroe). Se cobra al terminar el turno del enemigo.

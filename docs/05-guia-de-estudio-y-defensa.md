@@ -17,25 +17,29 @@ Esta guía te prepara para exponer **Solis Umbra** y responder preguntas del pro
 **Minuto 0–1: qué es.**
 "Es un roguelike de decisiones inspirado en Peglin. Elegís una clase (caballero, mago, druida o pícaro), avanzás por una mazmorra ramificada con eventos de 2 o 3 opciones y peleás por turnos, estilo Pokémon, con minijuegos de precisión como los de Undertale. Es un solo personaje humano con tres atributos, maná, energía y hasta cuatro hechizos."
 
-**Minuto 1–3: las cuatro estructuras y para qué sirve cada una.**
+**Minuto 1–3: las ocho estructuras y para qué sirve cada una.**
 - *Grafo dirigido:* el mapa. Cada lugar es un vértice y cada camino una arista. Solo se puede ir hacia adelante.
 - *Lista enlazada:* los hechizos del héroe (máximo 4) y las opciones de cada evento.
 - *Cola:* los turnos del combate. El primero que entra es el primero que actúa.
 - *Pila:* el historial. La ruta de lugares visitados y el diario de decisiones: lo último que pasó es lo primero que se ve.
+- *Árbol:* el árbol de habilidades de cada clase (tecla T en el mapa).
+- *ABB:* el salón de la fama, ordenado por puntaje.
+- *Trie:* el bestiario, con buscador que autocompleta.
+- *Markov:* el tipo de cada lugar del mapa depende del lugar anterior.
 
 "Las cuatro son propias, hechas con nodos y referencias. No uso `ArrayList`, `Stack` ni `Queue`. De `java.util` solo uso `Random`."
 
 **Minuto 3–5: cómo se conectan las piezas.**
-1. Las stats (Fuerza, Destreza, Inteligencia) alimentan fórmulas. La Destreza agranda la zona crítica de los minijuegos, baja la velocidad del cursor y da más energía. Cada clase arranca con stats, arma y hechizo distintos.
+1. Las stats (Fuerza, Destreza, Inteligencia) alimentan fórmulas. La Destreza agranda la zona crítica de los minijuegos, baja la velocidad del cursor y da más energía. Cada clase arranca con stats y arma distintos y tiene sus propios cuatro hechizos.
 2. El mapa se genera con una **semilla**: la misma semilla produce el mismo grafo. Por eso al guardar no guardo el grafo, solo la semilla.
 3. El guardado es un archivo de texto con una línea `CLAVE=valor` por dato. Los eventos narrativos se leen de otro archivo, así que se pueden agregar sin tocar el código.
 
 **Minuto 5–7: decisiones de diseño que puedo defender.**
-- Se separó la lógica (sin Swing) de las pantallas: por eso se pudieron hacer 403 pruebas automáticas sin abrir ventana.
+- Se separó la lógica (sin Swing) de las pantallas: por eso se pudieron hacer 550 pruebas automáticas sin abrir ventana.
 - Herencia donde hay comportamiento distinto (`Habilidad`, `Enemigo` y `Minijuego` son abstractas), pero solo donde hay un motivo. Y composición donde no lo hay: `Jugador` y `Enemigo` **tienen** un `EstadoVeneno`, no heredan de una clase común.
 - Si el archivo de guardado está dañado, el juego no se rompe: `cargar` devuelve `null`.
 - Si falta una imagen de `src/ui`, el juego avisa por consola y dibuja una versión simple (los sprites con texto y Graphics2D): nunca falla por una imagen.
-- El arte (menús, sprites, fuentes, puntero e ícono) lo hizo una parte del equipo y se integró con `ImagenesUi`, `Fuentes` y `Personajes`, sin tocar las reglas del juego (esa separación hizo que las 403 pruebas siguieran pasando).
+- El arte (menús, sprites, fuentes, puntero e ícono) lo hizo una parte del equipo y se integró con `ImagenesUi`, `Fuentes` y `Personajes`, sin tocar las reglas del juego (esa separación hizo que las 550 pruebas siguieran pasando).
 
 **Minuto 7–8: demo en vivo y cierre** (ver sección 2).
 
@@ -131,6 +135,56 @@ En **anchura** se visita por niveles y se usa una **cola**. En **profundidad** s
 
 **¿Por qué `agregarArista` devuelve `boolean`?**
 Para avisar si realmente agregó algo: devuelve `false` si es un lazo (un vértice conectado consigo mismo) o una arista repetida. El generador puede intentar agregar la misma arista dos veces sin ensuciar el grafo.
+
+### Árbol general (habilidades)
+
+**¿Qué es un árbol y qué lo distingue de un grafo?**
+Una estructura jerárquica: hay una raíz y cada nodo tiene un solo padre y cualquier cantidad de hijos. No hay ciclos ni caminos que se reúnan. Por eso el árbol sirve para las habilidades (cada hechizo depende de uno solo) y no para el mapa (donde dos lugares pueden llevar al mismo).
+
+**¿Cómo está hecho?**
+`Arbol<T>`: cada nodo guarda su dato, su padre y una `ListaEnlazada` de hijos. `porNiveles()` usa una **cola** y `caminoDesdeLaRaiz()` usa una **pila**.
+
+**¿Cómo se usa en el juego?**
+`ArbolHabilidades.crear(clase)` arma el árbol con los 4 hechizos de la clase. Se puede aprender un hechizo si ya se conoce el de arriba. Los cofres ofrecen dos pergaminos entre los disponibles y el jugador elige la rama.
+
+### Árbol binario de búsqueda (ranking)
+
+**¿Qué regla cumple un ABB?**
+Todo lo de la izquierda de un nodo es menor y todo lo de la derecha es mayor. Por eso buscar descarta media rama en cada paso: O(altura), que en un árbol equilibrado es O(log n).
+
+**¿Por qué un ABB para el ranking?**
+Porque el recorrido **en orden** entrega los datos ordenados sin ordenar a mano, el peor puesto es `minimo()` (el nodo más a la izquierda) y se puede insertar y eliminar sin correr elementos. `RegistroRanking` implementa `Comparable` para que el árbol sepa comparar.
+
+**¿Cuál es su punto débil?**
+Si se insertan datos ya ordenados queda una "rama" larga (altura n) y pierde la ventaja. Con puntajes de partidas distintas es raro; la solución profesional serían árboles AVL o rojo-negro.
+
+**¿Cómo se elimina un nodo?**
+Tres casos: hoja (se borra), un hijo (el hijo ocupa su lugar) y dos hijos (se reemplaza por el menor de la derecha, el sucesor, y se borra ese).
+
+### Trie (bestiario)
+
+**¿Qué es un trie?**
+Un árbol donde cada nodo es una letra; las palabras que empiezan igual comparten el camino. Buscar una palabra o un prefijo cuesta el largo del texto, sin importar cuántas palabras haya.
+
+**¿Para qué se usa?**
+`Bestiario` guarda los nombres de los enemigos. Al escribir "es" baja dos nodos y lista lo que cuelga de ahí (Espectro y Esqueleto). Como los hijos de cada nodo se guardan ordenados, el autocompletado sale en orden alfabético.
+
+**¿Cómo maneja tildes y mayúsculas?**
+`Trie.normalizar` pasa cada letra a minúscula y sin tilde antes de insertar o buscar; el nodo final guarda la palabra original para mostrarla bien.
+
+### Cadena de Markov (mapa)
+
+**¿Qué es una cadena de Markov?**
+Un conjunto de estados y las probabilidades de pasar de uno a otro, donde el próximo estado depende **solo del actual** (no tiene memoria del pasado).
+
+**¿Cómo se usa en el juego?**
+Los estados son combate, evento y cofre. Para sortear el tipo de un lugar se mira el tipo del lugar anterior y se tira una "ruleta" con los pesos de su fila (`siguiente`). Así es poco probable que salgan cofres seguidos. Además se descartan mapas desparejos (5 a 8 combates, al menos 3 eventos, a lo sumo 5 cofres) volviendo a sortear.
+
+**¿Sigue siendo el mismo mapa para la misma semilla?**
+Sí: todo el sorteo sale de `new Random(semilla)`, incluso los reintentos, por eso el guardado alcanza con guardar la semilla.
+
+**¿Qué es la distribución estacionaria?**
+La proporción de tiempo que la cadena pasa en cada estado si se la deja andar mucho. `CadenaMarkov.distribucionEstacionaria` la calcula repitiendo "distribución × matriz". La usamos en las pruebas con el ejemplo del clima (5/7 sol y 2/7 lluvia).
 
 ---
 
@@ -242,19 +296,23 @@ Parte un texto por un separador devolviendo un trozo por vez. `String.split` dev
 | Lista | Hechizos (máx. 4), opciones (2 a 3), efectos, adyacentes, vecinos ordenados |
 | Cola | Turnos del combate; BFS |
 | Pila | Ruta y diario; DFS |
+| Árbol | Árbol de habilidades por clase; `porNiveles` usa cola |
+| ABB | Ranking ordenado por puntaje; recorrido en orden = tabla |
+| Trie | Bestiario con autocompletado por prefijo |
+| Markov | Tipo de cada lugar del mapa según el lugar anterior |
 | Semilla | Regenera el mapa; por eso se guarda solo un número |
 | Archivos | `guardado.txt` (`PrintWriter`) y `eventos.txt` (`BufferedReader`) |
 | Archivo dañado | `cargar` devuelve `null`, el menú avisa |
 | Minijuegos | Barra, ráfaga y anillo al azar; Destreza los facilita; el nivel (enemigos derrotados, tope 12) los endurece |
 | Estados del combate | ELECCION, APUNTANDO, RESULTADO, TURNO_ENEMIGO, VICTORIA, DERROTA, HUIDA |
-| Pruebas | 403 comprobaciones + verificador del kit (36/23/22) |
+| Pruebas | 550 comprobaciones + verificador del kit (36/23/22) |
 
 ---
 
 ## 8. Preguntas nuevas (clases, energía, minijuegos y opciones)
 
 **¿Por qué `Clase` es un `enum` y no cuatro clases hijas de `Jugador`?**
-Porque las clases no se comportan distinto: solo cambian **datos** (atributos, arma, hechizo inicial). Un `enum` con datos lo resuelve sin herencia; en cambio `Habilidad` y `Enemigo` sí tienen comportamiento distinto y por eso son clases abstractas con hijas.
+Porque las clases no se comportan distinto: solo cambian **datos** (atributos, arma y la lista de sus hechizos). Un `enum` con datos lo resuelve sin herencia; en cambio `Habilidad` y `Enemigo` sí tienen comportamiento distinto y por eso son clases abstractas con hijas.
 
 **¿Por qué el veneno es una clase aparte (`EstadoVeneno`) y no un campo en cada clase?**
 Lo usan `Jugador` y `Enemigo`, que no comparten padre. En lugar de duplicar el código o forzar una herencia artificial, los dos **tienen** un `EstadoVeneno` (composición).

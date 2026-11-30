@@ -1,9 +1,13 @@
 package juego.pruebas;
 
+import estructuras.Arbol;
+import estructuras.ArbolBinarioBusqueda;
+import estructuras.CadenaMarkov;
 import estructuras.ColaEnlazada;
 import estructuras.Grafo;
 import estructuras.ListaEnlazada;
 import estructuras.PilaEnlazada;
+import estructuras.Trie;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -13,6 +17,7 @@ import javax.imageio.ImageIO;
 import juego.recursos.Recursos;
 import juego.archivos.GestorArchivos;
 import juego.entidades.Arana;
+import juego.entidades.ArbolHabilidades;
 import juego.entidades.Brujo;
 import juego.entidades.Calidad;
 import juego.entidades.CatalogoHabilidades;
@@ -25,14 +30,23 @@ import juego.entidades.FabricaEnemigos;
 import juego.entidades.Goblin;
 import juego.entidades.Golem;
 import juego.entidades.Habilidad;
+import juego.entidades.HabilidadAliento;
 import juego.entidades.HabilidadArma;
+import juego.entidades.HabilidadCanalizar;
+import juego.entidades.HabilidadCorteza;
 import juego.entidades.HabilidadCuracion;
 import juego.entidades.HabilidadEscape;
+import juego.entidades.HabilidadEscudazo;
 import juego.entidades.HabilidadFuria;
 import juego.entidades.HabilidadGolpePotente;
+import juego.entidades.HabilidadGrito;
+import juego.entidades.HabilidadMaldicion;
+import juego.entidades.HabilidadPunalada;
+import juego.entidades.HabilidadRobo;
 import juego.entidades.HabilidadPunos;
 import juego.entidades.HabilidadSavia;
 import juego.entidades.HabilidadVeneno;
+import juego.entidades.HabilidadZarzas;
 import juego.entidades.Jugador;
 import juego.entidades.Lobo;
 import juego.entidades.ReyOscuro;
@@ -48,6 +62,7 @@ import juego.pantallas.EscenaMapa;
 import juego.pantallas.EscenaMenu;
 import juego.pantallas.EscenaOpciones;
 import juego.reglas.BarraPrecision;
+import juego.reglas.Bestiario;
 import juego.reglas.Combate;
 import juego.reglas.Dificultad;
 import juego.reglas.EfectoEvento;
@@ -59,7 +74,9 @@ import juego.reglas.MinijuegoRafaga;
 import juego.reglas.NodoMapa;
 import juego.reglas.OpcionEvento;
 import juego.reglas.Partida;
+import juego.reglas.Ranking;
 import juego.reglas.Registro;
+import juego.reglas.RegistroRanking;
 import juego.reglas.TipoNodo;
 import juego.ventana.Escalado;
 import motor.Motor;
@@ -79,6 +96,13 @@ public class PruebaJuego {
         pruebasListaYTokenizador();
         pruebasJugador();
         pruebasHabilidades();
+        pruebasHechizosPorClase();
+        pruebasArbol();
+        pruebasArbolBinarioBusqueda();
+        pruebasTrie();
+        pruebasMarkov();
+        pruebasRankingYBestiario();
+        pruebasArbolDeHabilidades();
         pruebasBarra();
         pruebasEnemigos();
         pruebasCombate();
@@ -97,6 +121,326 @@ public class PruebaJuego {
         if (fallas > 0) {
             System.exit(1);
         }
+    }
+
+    // Árbol general: forma, niveles, recorridos
+    private static void pruebasArbol() {
+        Arbol<String> raiz = new Arbol<>("A");
+        Arbol<String> b = raiz.agregarHijo("B");
+        Arbol<String> c = raiz.agregarHijo("C");
+        Arbol<String> d = b.agregarHijo("D");
+        b.agregarHijo("E");
+        comprobar("árbol: la raíz no tiene padre", raiz.esRaiz() && raiz.getPadre() == null && !b.esRaiz());
+        comprobar("árbol: hojas", !raiz.esHoja() && c.esHoja() && d.esHoja());
+        comprobar("árbol: cantidad de hijos", raiz.cantidadHijos() == 2 && b.cantidadHijos() == 2 && c.cantidadHijos() == 0);
+        comprobar("árbol: el padre de D es B", d.getPadre() == b);
+        comprobar("árbol: niveles", raiz.nivel() == 0 && b.nivel() == 1 && d.nivel() == 2);
+        comprobar("árbol: altura y tamaño", raiz.altura() == 3 && c.altura() == 1 && raiz.tamanio() == 5 && b.tamanio() == 3);
+        comprobar("árbol: buscar", raiz.buscar("E") != null && raiz.buscar("E").getPadre() == b && raiz.buscar("Z") == null);
+        ListaEnlazada<String> pre = raiz.preorden();
+        comprobar("árbol: preorden A B D E C", textoDe(pre).equals("ABDEC"));
+        comprobar("árbol: por niveles A B C D E", textoDe(raiz.porNiveles()).equals("ABCDE"));
+        comprobar("árbol: camino desde la raíz hasta D", textoDe(d.caminoDesdeLaRaiz()).equals("ABD"));
+        comprobar("árbol: camino de la raíz es ella sola", textoDe(raiz.caminoDesdeLaRaiz()).equals("A"));
+        boolean fallo = false;
+        try {
+            new Arbol<String>(null);
+        } catch (IllegalArgumentException e) {
+            fallo = true;
+        }
+        comprobar("árbol: no admite datos nulos", fallo);
+    }
+
+    // Une una lista de textos en uno solo (para comparar recorridos)
+    private static String textoDe(ListaEnlazada<?> lista) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lista.tamanio(); i++) {
+            sb.append(lista.obtener(i));
+            if (lista.obtener(i).toString().length() > 1 && i < lista.tamanio() - 1) {
+                sb.append(',');
+            }
+        }
+        return sb.toString();
+    }
+
+    // ABB: inserción, búsqueda, recorridos y eliminación en sus 3 casos
+    private static void pruebasArbolBinarioBusqueda() {
+        ArbolBinarioBusqueda<Integer> abb = new ArbolBinarioBusqueda<>();
+        comprobar("ABB: vacío", abb.estaVacio() && abb.tamanio() == 0 && abb.altura() == 0);
+        int[] valores = {50, 30, 70, 20, 40, 60, 80, 35, 45};
+        boolean todosNuevos = true;
+        for (int v : valores) {
+            todosNuevos = todosNuevos && abb.insertar(v);
+        }
+        comprobar("ABB: inserta 9 valores", todosNuevos && abb.tamanio() == 9);
+        comprobar("ABB: no admite repetidos", !abb.insertar(40) && abb.tamanio() == 9);
+        comprobar("ABB: contiene y buscar", abb.contiene(35) && !abb.contiene(36) && abb.buscar(60) == 60
+                && abb.buscar(61) == null);
+        comprobar("ABB: mínimo y máximo", abb.minimo() == 20 && abb.maximo() == 80);
+        comprobar("ABB: altura", abb.altura() == 4);
+        comprobar("ABB: en orden entrega los datos ordenados", textoDe(abb.enOrden()).equals("20,30,35,40,45,50,60,70,80"));
+        comprobar("ABB: en orden descendente", textoDe(abb.enOrdenDescendente()).equals("80,70,60,50,45,40,35,30,20"));
+        comprobar("ABB: preorden", textoDe(abb.preorden()).equals("50,30,20,40,35,45,70,60,80"));
+        comprobar("ABB: postorden", textoDe(abb.postorden()).equals("20,35,45,40,30,60,80,70,50"));
+        comprobar("ABB: eliminar una hoja", abb.eliminar(20) && !abb.contiene(20) && abb.tamanio() == 8);
+        comprobar("ABB: eliminar un nodo con un hijo", abb.eliminar(70) && abb.contiene(60) && abb.contiene(80)
+                && textoDe(abb.enOrden()).equals("30,35,40,45,50,60,80"));
+        comprobar("ABB: eliminar un nodo con dos hijos (usa el sucesor)", abb.eliminar(30)
+                && textoDe(abb.enOrden()).equals("35,40,45,50,60,80") && abb.tamanio() == 6);
+        comprobar("ABB: eliminar la raíz", abb.eliminar(50) && textoDe(abb.enOrden()).equals("35,40,45,60,80"));
+        comprobar("ABB: eliminar algo que no está", !abb.eliminar(999) && abb.tamanio() == 5);
+        ArbolBinarioBusqueda<String> textos = new ArbolBinarioBusqueda<>();
+        textos.insertar("mago");
+        textos.insertar("druida");
+        textos.insertar("caballero");
+        comprobar("ABB: sirve con texto (Comparable)", textoDe(textos.enOrden()).equals("caballero,druida,mago"));
+        boolean fallo = false;
+        try {
+            new ArbolBinarioBusqueda<Integer>().minimo();
+        } catch (IllegalStateException e) {
+            fallo = true;
+        }
+        comprobar("ABB: el mínimo de un árbol vacío falla", fallo);
+        // Un árbol grande se mantiene ordenado y se vacía bien
+        ArbolBinarioBusqueda<Integer> grande = new ArbolBinarioBusqueda<>();
+        Random azar = new Random(3);
+        for (int i = 0; i < 300; i++) {
+            grande.insertar(azar.nextInt(1000));
+        }
+        ListaEnlazada<Integer> ordenados = grande.enOrden();
+        boolean crece = true;
+        for (int i = 1; i < ordenados.tamanio(); i++) {
+            crece = crece && ordenados.obtener(i - 1) < ordenados.obtener(i);
+        }
+        comprobar("ABB: 300 inserciones al azar quedan ordenadas", crece && ordenados.tamanio() == grande.tamanio());
+        while (!grande.estaVacio()) {
+            grande.eliminar(grande.minimo());
+        }
+        comprobar("ABB: se puede vaciar eliminando el mínimo", grande.tamanio() == 0 && grande.altura() == 0);
+    }
+
+    // Trie: inserción, búsqueda por prefijo, autocompletado y normalización
+    private static void pruebasTrie() {
+        Trie trie = new Trie();
+        String[] palabras = {"Lobo", "Lodo", "Goblin", "Golem", "Araña", "Arpía", "Lobo gris"};
+        for (String palabra : palabras) {
+            trie.insertar(palabra);
+        }
+        comprobar("trie: cantidad de palabras", trie.tamanio() == 7);
+        comprobar("trie: no repite palabras", !trie.insertar("lobo") && trie.tamanio() == 7);
+        comprobar("trie: contiene palabras completas", trie.contiene("Goblin") && trie.contiene("lobo gris"));
+        comprobar("trie: un prefijo no es una palabra", !trie.contiene("Gob") && trie.tienePrefijo("Gob"));
+        comprobar("trie: prefijo que no existe", !trie.tienePrefijo("Z") && trie.autocompletar("Z").estaVacia());
+        comprobar("trie: autocompletar \"lo\" (alfabético, la más corta primero)",
+                textoDe(trie.autocompletar("lo")).equals("Lobo,Lobo gris,Lodo"));
+        comprobar("trie: autocompletar \"go\"", textoDe(trie.autocompletar("go")).equals("Goblin,Golem"));
+        comprobar("trie: no distingue tildes ni mayúsculas", trie.contiene("ARANA") && trie.tienePrefijo("aran")
+                && trie.contiene("arpia"));
+        comprobar("trie: prefijo vacío devuelve todo, ordenado",
+                textoDe(trie.autocompletar("")).equals("Araña,Arpía,Goblin,Golem,Lobo,Lobo gris,Lodo"));
+        boolean fallo = false;
+        try {
+            trie.insertar("  ");
+        } catch (IllegalArgumentException e) {
+            fallo = true;
+        }
+        comprobar("trie: no admite palabras vacías", fallo);
+    }
+
+    // Cadena de Markov: pesos, probabilidades, sorteo y distribución estacionaria
+    private static void pruebasMarkov() {
+        CadenaMarkov clima = new CadenaMarkov(2);
+        clima.setPeso(0, 0, 80);
+        clima.setPeso(0, 1, 20);
+        clima.setPeso(1, 0, 50);
+        clima.setPeso(1, 1, 50);
+        comprobar("markov: pesos y suma de fila", clima.getPeso(0, 1) == 20 && clima.sumaDeFila(0) == 100);
+        comprobar("markov: probabilidad", Math.abs(clima.probabilidad(0, 0) - 0.8) < 1e-9
+                && Math.abs(clima.probabilidad(1, 0) - 0.5) < 1e-9);
+        comprobar("markov: cadena completa", clima.estaCompleta() && !new CadenaMarkov(3).estaCompleta());
+        comprobar("markov: cambiar un peso no desordena la fila", clima.getPeso(0, 0) == 80);
+        clima.setPeso(0, 0, 70);
+        clima.setPeso(0, 0, 80);
+        comprobar("markov: setPeso repetido", clima.getPeso(0, 0) == 80 && clima.getPeso(0, 1) == 20);
+        // Con muchos sorteos las frecuencias se acercan a las probabilidades
+        Random azar = new Random(11);
+        int soles = 0;
+        int sorteos = 20000;
+        for (int i = 0; i < sorteos; i++) {
+            if (clima.siguiente(0, azar) == 0) {
+                soles++;
+            }
+        }
+        double frecuencia = (double) soles / sorteos;
+        comprobar("markov: el sorteo respeta los pesos (80 %)", Math.abs(frecuencia - 0.8) < 0.02);
+        // Un peso 0 nunca se sortea
+        CadenaMarkov sinSalida = new CadenaMarkov(3);
+        sinSalida.setPeso(0, 1, 5);
+        sinSalida.setPeso(1, 2, 5);
+        sinSalida.setPeso(2, 0, 5);
+        boolean siempreAvanza = true;
+        for (int i = 0; i < 200; i++) {
+            siempreAvanza = siempreAvanza && sinSalida.siguiente(0, azar) == 1;
+        }
+        comprobar("markov: un peso 0 nunca se sortea", siempreAvanza);
+        comprobar("markov: generar devuelve la cantidad pedida y es repetible",
+                textoDe(clima.generar(0, 12, new Random(5))).equals(textoDe(clima.generar(0, 12, new Random(5))))
+                        && clima.generar(0, 12, new Random(5)).tamanio() == 12);
+        // Distribución estacionaria del clima: 5/7 y 2/7
+        ListaEnlazada<Double> estacionaria = clima.distribucionEstacionaria(200);
+        comprobar("markov: distribución estacionaria (5/7 y 2/7)",
+                Math.abs(estacionaria.obtener(0) - 5.0 / 7) < 1e-6 && Math.abs(estacionaria.obtener(1) - 2.0 / 7) < 1e-6);
+        boolean fallo = false;
+        try {
+            new CadenaMarkov(3).siguiente(0, azar);
+        } catch (IllegalStateException e) {
+            fallo = true;
+        }
+        comprobar("markov: una fila sin pesos no se puede sortear", fallo);
+        fallo = false;
+        try {
+            clima.setPeso(0, 5, 1);
+        } catch (IllegalArgumentException e) {
+            fallo = true;
+        }
+        comprobar("markov: estado fuera de rango falla", fallo);
+
+        // Uso en el juego: los mapas generados con la cadena son equilibrados y repetibles
+        boolean equilibrados = true;
+        int minCombates = 99;
+        int maxCombates = 0;
+        int minCofres = 99;
+        int maxCofres = 0;
+        for (long semilla = 1; semilla <= 300; semilla++) {
+            MapaMazmorra mapa = new MapaMazmorra(semilla);
+            int combates = 0;
+            int cofres = 0;
+            int eventos = 0;
+            for (int id = 0; id < mapa.getGrafo().cantidadVertices(); id++) {
+                TipoNodo tipo = mapa.getNodo(id).getTipo();
+                if (tipo == TipoNodo.COMBATE) {
+                    combates++;
+                } else if (tipo == TipoNodo.COFRE) {
+                    cofres++;
+                } else if (tipo == TipoNodo.EVENTO) {
+                    eventos++;
+                }
+            }
+            minCombates = Math.min(minCombates, combates);
+            maxCombates = Math.max(maxCombates, combates);
+            minCofres = Math.min(minCofres, cofres);
+            maxCofres = Math.max(maxCofres, cofres);
+            equilibrados = equilibrados && eventos >= 1;
+        }
+        comprobar("mapa (Markov): 300 mapas con 5 a 8 combates (mín " + minCombates + ", máx " + maxCombates + ")",
+                minCombates >= 5 && maxCombates <= 8);
+        comprobar("mapa (Markov): 300 mapas con 3 a 5 cofres (mín " + minCofres + ", máx " + maxCofres + ")",
+                minCofres >= 3 && maxCofres <= 5);
+        comprobar("mapa (Markov): todos tienen eventos", equilibrados);
+    }
+
+    // Ranking (ABB) y bestiario (trie) del juego
+    private static void pruebasRankingYBestiario() {
+        Ranking ranking = new Ranking();
+        comprobar("ranking: empieza vacío", ranking.estaVacio());
+        Random azar = new Random(21);
+        for (int i = 0; i < 25; i++) {
+            ranking.agregar(new RegistroRanking(azar.nextInt(2000), Clase.values()[i % 4], 5, i, i % 2 == 0, 1000 + i));
+        }
+        comprobar("ranking: guarda como máximo " + Ranking.MAXIMO, ranking.tamanio() == Ranking.MAXIMO);
+        ListaEnlazada<RegistroRanking> tabla = ranking.mejores();
+        boolean ordenado = true;
+        for (int i = 1; i < tabla.tamanio(); i++) {
+            ordenado = ordenado && tabla.obtener(i - 1).getPuntaje() >= tabla.obtener(i).getPuntaje();
+        }
+        comprobar("ranking: la tabla sale de mejor a peor", ordenado);
+        RegistroRanking campeon = new RegistroRanking(5000, Clase.MAGO, 8, 20, true, 1);
+        comprobar("ranking: un récord entra y queda primero", ranking.agregar(campeon) && ranking.puesto(campeon) == 1
+                && ranking.tamanio() == Ranking.MAXIMO);
+        RegistroRanking malo = new RegistroRanking(1, Clase.MAGO, 1, 0, false, 2);
+        comprobar("ranking: un puntaje muy bajo no entra", !ranking.agregar(malo) && ranking.puesto(malo) == 0);
+        comprobar("ranking: no repite la misma partida", !ranking.agregar(campeon));
+        Partida partida = Partida.nueva(3, new Recursos("datos", "assets").getEventos(), Clase.CABALLERO);
+        RegistroRanking desdePartida = RegistroRanking.desde(partida, true);
+        comprobar("ranking: el puntaje de una victoria suma 1000", desdePartida.getPuntaje() >= 1000
+                && RegistroRanking.desde(partida, false).getPuntaje() == desdePartida.getPuntaje() - 1000);
+
+        // Guardado y carga del ranking
+        File carpeta = new File("/tmp/prueba-ranking");
+        carpeta.mkdirs();
+        new File(carpeta, "ranking.txt").delete();
+        GestorArchivos gestor = new GestorArchivos(carpeta.getPath());
+        comprobar("ranking: sin archivo la carga da un ranking vacío", gestor.cargarRanking().estaVacio());
+        comprobar("ranking: guardar", gestor.guardarRanking(ranking));
+        Ranking cargado = gestor.cargarRanking();
+        comprobar("ranking: lo cargado es igual a lo guardado", cargado.tamanio() == ranking.tamanio()
+                && textoDe(cargado.mejores()).equals(textoDe(ranking.mejores()))
+                && cargado.puesto(campeon) == 1);
+        comprobar("ranking: línea dañada se ignora", gestor.interpretarRegistro("abc|MAGO|1|2|1|3") == null
+                && gestor.interpretarRegistro("10|BRUJO|1|2|1|3") == null
+                && gestor.interpretarRegistro("10|MAGO|1|2") == null
+                && gestor.interpretarRegistro("10|MAGO|1|2|7|3") == null
+                && gestor.interpretarRegistro("10|MAGO|1|2|1|3") != null);
+
+        // Bestiario
+        Bestiario bestiario = new Bestiario(FabricaEnemigos.crearTodos());
+        comprobar("bestiario: 8 enemigos (7 + el jefe)", bestiario.tamanio() == 8);
+        comprobar("bestiario: \"es\" encuentra Espectro y Esqueleto",
+                bestiario.buscar("es").tamanio() == 2
+                        && bestiario.buscar("es").obtener(0).getNombre().equals("Espectro")
+                        && bestiario.buscar("es").obtener(1).getNombre().equals("Esqueleto"));
+        comprobar("bestiario: sin texto muestra todos", bestiario.buscar("").tamanio() == 8);
+        comprobar("bestiario: sin coincidencias", bestiario.buscar("xyz").estaVacia());
+        comprobar("bestiario: ignora tildes y mayúsculas", bestiario.buscar("ARA").tamanio() == 1
+                && bestiario.buscar("ara").obtener(0).getNombre().equals("Araña"));
+        comprobar("bestiario: existe", bestiario.existe("Rey Oscuro") && !bestiario.existe("Dragón"));
+    }
+
+    // Árbol de habilidades de cada clase y su uso en los cofres
+    private static void pruebasArbolDeHabilidades() {
+        for (Clase clase : Clase.values()) {
+            Arbol<String> arbol = ArbolHabilidades.crear(clase);
+            comprobar(clase.getNombre() + ": árbol de 4 hechizos, 3 niveles", arbol.tamanio() == 4 && arbol.altura() == 3);
+            comprobar(clase.getNombre() + ": la raíz es su hechizo inicial", arbol.getDato().equals(clase.getHechizoInicial()));
+            Jugador h = new Jugador(clase);
+            ListaEnlazada<String> libres = h.habilidadesDisponibles();
+            comprobar(clase.getNombre() + ": al empezar puede aprender 2 hechizos",
+                    libres.tamanio() == 2 && libres.obtener(0).equals(clase.getHechizo(1))
+                            && libres.obtener(1).equals(clase.getHechizo(2)));
+            comprobar(clase.getNombre() + ": el 4.º está bloqueado hasta aprender el 2.º",
+                    !h.habilidadesDisponibles().estaVacia() && !contiene(libres, clase.getHechizo(3)));
+            h.aprenderHabilidad(CatalogoHabilidades.crear(clase.getHechizo(1)));
+            comprobar(clase.getNombre() + ": con el 2.º aprendido se libera el 4.º",
+                    contiene(h.habilidadesDisponibles(), clase.getHechizo(3)));
+            h.aprenderHabilidad(CatalogoHabilidades.crear(clase.getHechizo(3)));
+            comprobar(clase.getNombre() + ": con el repertorio lleno no hay nada por aprender",
+                    h.habilidadesDisponibles().estaVacia() || h.cantidadHabilidades() < Jugador.MAX_HABILIDADES);
+        }
+        // Cofre con dos pergaminos
+        Partida p = Partida.nueva(5, new Recursos("datos", "assets").getEventos(), Clase.CABALLERO);
+        EventoNarrativo cofre = p.crearEventoCofre();
+        comprobar("cofre: 2 pergaminos y un botín", cofre.cantidadOpciones() == 3
+                && cofre.getOpcion(0).getEfecto(0).getTipo() == EfectoEvento.Tipo.HABILIDAD
+                && cofre.getOpcion(1).getEfecto(0).getTipo() == EfectoEvento.Tipo.HABILIDAD
+                && !cofre.getOpcion(0).getEfecto(0).getTexto().equals(cofre.getOpcion(1).getEfecto(0).getTexto())
+                && cofre.getOpcion(2).cantidadEfectos() == 3);
+        // Con el 2.º y el 4.º aprendidos solo falta el 3.º (GRITO): el cofre ofrece pergamino, monedas y poción
+        p.getJugador().aprenderHabilidad(CatalogoHabilidades.crear(Clase.CABALLERO.getHechizo(1)));
+        p.getJugador().aprenderHabilidad(CatalogoHabilidades.crear(Clase.CABALLERO.getHechizo(3)));
+        EventoNarrativo cofre2 = p.crearEventoCofre();
+        comprobar("cofre: con un solo pergamino disponible hay pergamino, monedas y poción",
+                cofre2.cantidadOpciones() == 3
+                        && cofre2.getOpcion(0).getEfecto(0).getTexto().equals("GRITO")
+                        && cofre2.getOpcion(1).getEfecto(0).getTipo() == EfectoEvento.Tipo.ORO);
+    }
+
+    private static boolean contiene(ListaEnlazada<String> lista, String codigo) {
+        for (int i = 0; i < lista.tamanio(); i++) {
+            if (lista.obtener(i).equals(codigo)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Auxiliar de comprobación
@@ -301,7 +645,7 @@ public class PruebaJuego {
         comprobar("escape: esEscape y no usa barra", escape.esEscape() && !escape.usaBarra() && escape.getCostoMana() == 3);
         comprobar("las demás habilidades no son escape", !ataque.esEscape() && !cura.esEscape() && !golpe.esEscape());
 
-        comprobar("catálogo: 6 hechizos", CatalogoHabilidades.CANTIDAD == 6);
+        comprobar("catálogo: 15 hechizos", CatalogoHabilidades.CANTIDAD == 15);
         comprobar("catálogo: crear por código", CatalogoHabilidades.crear("GOLPE").getNombre().equals(golpe.getNombre()));
         comprobar("catálogo: código inválido", !CatalogoHabilidades.esValido("FUEGO") && CatalogoHabilidades.esValido("ESCAPE"));
         try {
@@ -310,6 +654,137 @@ public class PruebaJuego {
         } catch (IllegalArgumentException ex) {
             comprobar("catálogo: crear código inválido lanza excepción", true);
         }
+    }
+
+    // Hechizos propios de cada clase
+    private static void pruebasHechizosPorClase() {
+        // Cada clase tiene 4 hechizos distintos, todos válidos, y el primero es el inicial
+        for (int c = 0; c < Clase.CANTIDAD; c++) {
+            Clase clase = Clase.porOrden(c);
+            boolean validos = true;
+            boolean distintos = true;
+            for (int i = 0; i < Clase.HECHIZOS; i++) {
+                validos = validos && CatalogoHabilidades.esValido(clase.getHechizo(i));
+                for (int k = i + 1; k < Clase.HECHIZOS; k++) {
+                    distintos = distintos && !clase.getHechizo(i).equals(clase.getHechizo(k));
+                }
+            }
+            comprobar(clase.getNombre() + ": sus 4 hechizos existen en el catálogo", validos);
+            comprobar(clase.getNombre() + ": sus 4 hechizos son distintos", distintos);
+            comprobar(clase.getNombre() + ": empieza con su primer hechizo", clase.getHechizo(0).equals(clase.getHechizoInicial()));
+            Jugador h = new Jugador(clase);
+            while (h.proximaHabilidadPorAprender() != null) {
+                h.aprenderHabilidad(CatalogoHabilidades.crear(h.proximaHabilidadPorAprender()));
+            }
+            boolean todos = h.cantidadHabilidades() == Jugador.MAX_HABILIDADES;
+            for (int i = 0; i < Clase.HECHIZOS; i++) {
+                todos = todos && h.conoceHabilidad(clase.getHechizo(i));
+            }
+            comprobar(clase.getNombre() + ": con los cofres aprende solo los de su clase, en orden", todos);
+        }
+        comprobar("clases: el caballero no aprende hechizos del mago", !new Jugador(Clase.CABALLERO).proximaHabilidadPorAprender().equals("GOLPE"));
+        comprobar("clases: el pícaro es el único con Paso sombrío", Clase.LADRON.getHechizo(3).equals("ESCAPE")
+                && !Clase.CABALLERO.getHechizo(3).equals("ESCAPE") && !Clase.MAGO.getHechizo(3).equals("ESCAPE")
+                && !Clase.DRUIDA.getHechizo(3).equals("ESCAPE"));
+
+        // Caballero (F5 D3 I1: daño físico 12, vida máxima 45, energía máxima 12)
+        Jugador cab = new Jugador(Clase.CABALLERO);
+        Enemigo rey = new ReyOscuro();
+        Habilidad escudo = new HabilidadEscudazo();
+        escudo.aplicar(cab, rey, Calidad.NORMAL);
+        comprobar("golpe de escudo: daño 9 (12*3/4) y guardia", rey.getVida() == 51 && cab.estaEnGuardia());
+        Jugador cab2 = new Jugador(Clase.CABALLERO);
+        escudo.aplicar(cab2, rey, Calidad.FALLO);
+        comprobar("golpe de escudo: si falla no hace daño ni da guardia", rey.getVida() == 51 && !cab2.estaEnGuardia());
+        escudo.aplicar(cab2, rey, Calidad.CRITICO);
+        comprobar("golpe de escudo: crítico hace el doble (18)", rey.getVida() == 33);
+        comprobar("golpe de escudo: cuesta 3 de maná y usa barra", escudo.getCostoMana() == 3 && escudo.usaBarra());
+
+        cab.gastarEnergia(8);
+        new HabilidadGrito().aplicar(cab, rey, Calidad.NORMAL);
+        comprobar("grito de guerra: +6 de energía (4 a 10)", cab.getEnergia() == 10);
+        new HabilidadGrito().aplicar(cab, rey, Calidad.NORMAL);
+        comprobar("grito de guerra: no pasa de la energía máxima", cab.getEnergia() == cab.getEnergiaMaxima());
+        comprobar("grito de guerra: no usa barra", !new HabilidadGrito().usaBarra());
+
+        cab.recibirDanio(30);
+        int vidaAntes = cab.getVida();
+        new HabilidadAliento().aplicar(cab, rey, Calidad.NORMAL);
+        comprobar("segundo aliento: cura un cuarto de la vida máxima (11 de 45)", cab.getVida() == vidaAntes + 11);
+        comprobar("segundo aliento: cuesta 5 de maná y no usa barra", new HabilidadAliento().getCostoMana() == 5 && !new HabilidadAliento().usaBarra());
+
+        // Mago (F1 D3 I5: vida máxima 25, maná máximo 21)
+        Jugador mago = new Jugador(Clase.MAGO);
+        mago.gastarMana(10);
+        new HabilidadCanalizar().aplicar(mago, rey, Calidad.NORMAL);
+        comprobar("canalizar: paga 4 de vida y da 9 de maná (4+Inteligencia)", mago.getVida() == 21 && mago.getMana() == 20);
+        comprobar("canalizar: no cuesta maná", new HabilidadCanalizar().getCostoMana() == 0);
+        Jugador debil = new Jugador(Clase.MAGO);
+        debil.recibirDanio(23);
+        debil.gastarMana(10);
+        new HabilidadCanalizar().aplicar(debil, rey, Calidad.NORMAL);
+        comprobar("canalizar: nunca deja al héroe por debajo de 1 de vida", debil.getVida() == 1);
+        int manaAntes = debil.getMana();
+        String texto = new HabilidadCanalizar().aplicar(debil, rey, Calidad.NORMAL);
+        comprobar("canalizar: con 1 de vida no hace nada", debil.getVida() == 1 && debil.getMana() == manaAntes && texto.contains("débil"));
+
+        Enemigo rey2 = new ReyOscuro();
+        int danioOriginal = rey2.getDanio();
+        new HabilidadMaldicion().aplicar(mago, rey2, Calidad.NORMAL);
+        comprobar("maldición: baja 3 de daño (2+Inteligencia/3)", rey2.getDanio() == danioOriginal - 3);
+        for (int i = 0; i < 10; i++) {
+            new HabilidadMaldicion().aplicar(mago, rey2, Calidad.NORMAL);
+        }
+        comprobar("maldición: nunca baja más de la mitad del daño original", rey2.getDanio() == danioOriginal - danioOriginal / 2);
+        comprobar("maldición: al llegar al tope avisa que no se puede más",
+                new HabilidadMaldicion().aplicar(mago, rey2, Calidad.NORMAL).contains("no puede"));
+        comprobar("maldición: no usa barra y cuesta 4", !new HabilidadMaldicion().usaBarra() && new HabilidadMaldicion().getCostoMana() == 4);
+
+        // Druida (F3 D3 I3: potencia mágica 12)
+        Jugador dru = new Jugador(Clase.DRUIDA);
+        Enemigo rey3 = new ReyOscuro();
+        new HabilidadZarzas().aplicar(dru, rey3, Calidad.NORMAL);
+        comprobar("zarzas: daño 4 (12/3) y deja envenenado", rey3.getVida() == 56 && rey3.estaEnvenenado());
+        comprobar("zarzas: el veneno quita 3 por turno (2+Inteligencia/2)", rey3.aplicarVeneno() == 3);
+        Enemigo rey4 = new ReyOscuro();
+        new HabilidadZarzas().aplicar(dru, rey4, Calidad.FALLO);
+        comprobar("zarzas: si falla no hace nada", rey4.getVida() == 60 && !rey4.estaEnvenenado());
+        Enemigo rey5 = new ReyOscuro();
+        new HabilidadZarzas().aplicar(dru, rey5, Calidad.CRITICO);
+        int turnosVeneno = 0;
+        while (rey5.aplicarVeneno() > 0) {
+            turnosVeneno++;
+        }
+        comprobar("zarzas: el crítico alarga el veneno a 5 turnos", turnosVeneno == 5);
+
+        dru.recibirDanio(20);
+        int vidaDru = dru.getVida();
+        new HabilidadCorteza().aplicar(dru, rey3, Calidad.NORMAL);
+        comprobar("piel de corteza: cura 5 (2+Inteligencia) y da guardia", dru.getVida() == vidaDru + 5 && dru.estaEnGuardia());
+        int vidaGuardia = dru.getVida();
+        dru.recibirDanio(10);
+        comprobar("piel de corteza: con guardia 10 de daño entran 4", dru.getVida() == vidaGuardia - 4);
+        comprobar("piel de corteza: no usa barra y cuesta 3", !new HabilidadCorteza().usaBarra() && new HabilidadCorteza().getCostoMana() == 3);
+
+        // Pícaro (F2 D5 I2: daño físico 6)
+        Jugador pic = new Jugador(Clase.LADRON);
+        Enemigo rey6 = new ReyOscuro();
+        new HabilidadPunalada().aplicar(pic, rey6, Calidad.NORMAL);
+        comprobar("puñalada: daño 15 (2+2*Destreza+Fuerza físico/2)", rey6.getVida() == 45);
+        new HabilidadPunalada().aplicar(pic, rey6, Calidad.CRITICO);
+        comprobar("puñalada: crítico x3 (45)", rey6.getVida() == 0);
+        Enemigo rey7 = new ReyOscuro();
+        new HabilidadPunalada().aplicar(pic, rey7, Calidad.FALLO);
+        comprobar("puñalada: si falla no hace daño", rey7.getVida() == 60);
+        comprobar("puñalada: barra difícil y cuesta 4", new HabilidadPunalada().getDificultadBarra() < 1.0 && new HabilidadPunalada().getCostoMana() == 4);
+
+        Enemigo rey8 = new ReyOscuro();
+        new HabilidadRobo().aplicar(pic, rey8, Calidad.NORMAL);
+        comprobar("bolsa cortada: daño 3 y roba 9 de oro (4+Destreza)", rey8.getVida() == 57 && pic.getOro() == 9);
+        new HabilidadRobo().aplicar(pic, rey8, Calidad.CRITICO);
+        comprobar("bolsa cortada: crítico duplica daño y oro (6 y 18)", rey8.getVida() == 51 && pic.getOro() == 27);
+        new HabilidadRobo().aplicar(pic, rey8, Calidad.FALLO);
+        comprobar("bolsa cortada: si falla no roba nada", pic.getOro() == 27);
     }
 
     // Barra de precisión

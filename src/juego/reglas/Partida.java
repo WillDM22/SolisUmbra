@@ -4,6 +4,7 @@ import estructuras.ListaEnlazada;
 import estructuras.PilaEnlazada;
 import java.util.Random;
 import juego.entidades.Clase;
+import juego.entidades.CatalogoHabilidades;
 import juego.entidades.Enemigo;
 import juego.entidades.FabricaEnemigos;
 import juego.entidades.Jugador;
@@ -187,34 +188,52 @@ public class Partida {
         return eventos.obtener(azar.nextInt(eventos.tamanio()));
     }
 
-    // El cofre es un evento armado en el código (no viene del archivo): su primera opción enseña la
-    // próxima habilidad del catálogo; si ya se saben todas, da un punto de Inteligencia.
+    // El cofre es un evento armado en el código (no viene del archivo). Ofrece hasta 2 pergaminos con hechizos del
+    // árbol de habilidades que el héroe puede aprender ahora (ver ArbolHabilidades). Si hay 2 pergaminos, la
+    // tercera opción junta monedas y poción; si hay uno solo (o ninguno) las opciones son pergamino, monedas y
+    // poción. Cuando no queda ningún hechizo por aprender, el pergamino da un punto de Inteligencia.
     public EventoNarrativo crearEventoCofre() {
         ListaEnlazada<OpcionEvento> opciones = new ListaEnlazada<>();
+        ListaEnlazada<String> disponibles = jugador.habilidadesDisponibles();
+        int pergaminos = Math.min(2, Math.max(1, disponibles.tamanio()));
 
-        ListaEnlazada<EfectoEvento> pergamino = new ListaEnlazada<>();
-        String proxima = jugador.proximaHabilidadPorAprender();
-        if (proxima != null) {
-            pergamino.agregar(new EfectoEvento(EfectoEvento.Tipo.HABILIDAD, 0, proxima));
-        } else {
-            pergamino.agregar(new EfectoEvento(EfectoEvento.Tipo.INTELIGENCIA, 1, null));
+        for (int i = 0; i < pergaminos; i++) {
+            ListaEnlazada<EfectoEvento> pergamino = new ListaEnlazada<>();
+            String titulo = "Tomar el pergamino sellado";
+            if (i < disponibles.tamanio()) {
+                String codigo = disponibles.obtener(i);
+                pergamino.agregar(new EfectoEvento(EfectoEvento.Tipo.HABILIDAD, 0, codigo));
+                titulo = "Pergamino: " + CatalogoHabilidades.crear(codigo).getNombre();
+            } else {
+                pergamino.agregar(new EfectoEvento(EfectoEvento.Tipo.INTELIGENCIA, 1, null));
+            }
+            opciones.agregar(new OpcionEvento(titulo, "Rompes el sello y las runas se graban en tu mente.", pergamino));
         }
-        opciones.agregar(new OpcionEvento("Tomar el pergamino sellado",
-                "Rompes el sello y las runas se graban en tu mente.", pergamino));
 
-        ListaEnlazada<EfectoEvento> monedas = new ListaEnlazada<>();
-        monedas.agregar(new EfectoEvento(EfectoEvento.Tipo.ORO, 20, null));
-        opciones.agregar(new OpcionEvento("Llevarte las monedas",
-                "Las monedas tintinean en tu bolsa.", monedas));
+        if (pergaminos == 2) {
+            ListaEnlazada<EfectoEvento> botin = new ListaEnlazada<>();
+            botin.agregar(new EfectoEvento(EfectoEvento.Tipo.ORO, 15, null));
+            botin.agregar(new EfectoEvento(EfectoEvento.Tipo.VIDA, 10, null));
+            botin.agregar(new EfectoEvento(EfectoEvento.Tipo.MANA, 4, null));
+            opciones.agregar(new OpcionEvento("Monedas y poción azul",
+                    "Guardas las monedas y bebés la poción: un calor agradable recorre tu cuerpo.", botin));
+        } else {
+            ListaEnlazada<EfectoEvento> monedas = new ListaEnlazada<>();
+            monedas.agregar(new EfectoEvento(EfectoEvento.Tipo.ORO, 20, null));
+            opciones.agregar(new OpcionEvento("Llevarte las monedas",
+                    "Las monedas tintinean en tu bolsa.", monedas));
 
-        ListaEnlazada<EfectoEvento> pocion = new ListaEnlazada<>();
-        pocion.agregar(new EfectoEvento(EfectoEvento.Tipo.VIDA, 12, null));
-        pocion.agregar(new EfectoEvento(EfectoEvento.Tipo.MANA, 5, null));
-        opciones.agregar(new OpcionEvento("Beber la poción azul",
-                "Un calor agradable recorre tu cuerpo.", pocion));
+            ListaEnlazada<EfectoEvento> pocion = new ListaEnlazada<>();
+            pocion.agregar(new EfectoEvento(EfectoEvento.Tipo.VIDA, 12, null));
+            pocion.agregar(new EfectoEvento(EfectoEvento.Tipo.MANA, 5, null));
+            opciones.agregar(new OpcionEvento("Beber la poción azul",
+                    "Un calor agradable recorre tu cuerpo.", pocion));
+        }
 
-        return new EventoNarrativo("Un cofre olvidado",
-                "Entre los escombros de una sala derrumbada hay un cofre de hierro entreabierto. Dentro ves tres cosas.", opciones);
+        String relato = pergaminos == 2
+                ? "Entre los escombros de una sala derrumbada hay un cofre de hierro entreabierto. Dentro ves dos pergaminos sellados y un botín."
+                : "Entre los escombros de una sala derrumbada hay un cofre de hierro entreabierto. Dentro ves tres cosas.";
+        return new EventoNarrativo("Un cofre olvidado", relato, opciones);
     }
 
     // Progreso del héroe: cada 2 enemigos derrotados mejora un atributo, rotando Fuerza, Destreza e Inteligencia.

@@ -24,6 +24,11 @@ public class EscenaOpciones extends Escena {
     private static final int VOLVER = 3;
     private static final int FILAS = 4;
 
+    // En la versión web (navegador) la fila "Resolución" no se muestra: la ventana la maneja el navegador y cambiar el modo
+    // de pantalla ahí la rompe. Las filas se numeran igual, pero la primera visible es el brillo.
+    private static final boolean EN_WEB = Boolean.getBoolean("solis.web");
+    private static final int PRIMERA = EN_WEB ? BRILLO : RESOLUCION;
+
     // Constantes de dibujo
     private static final int ANCHO = 1024;
     private static final int X_FILA = 175;
@@ -40,7 +45,7 @@ public class EscenaOpciones extends Escena {
     private final Recursos recursos;
     private final Escena anterior;
     private final Opciones opciones;
-    private int fila;
+    private int fila = PRIMERA;
     private double tiempo;
 
     // Constructor: "anterior" es la pantalla a la que se vuelve
@@ -56,10 +61,10 @@ public class EscenaOpciones extends Escena {
         Entrada entrada = getEntrada();
 
         if (entrada.fuePresionada(KeyEvent.VK_UP) || entrada.fuePresionada(KeyEvent.VK_W)) {
-            fila = (fila + FILAS - 1) % FILAS;
+            fila = fila == PRIMERA ? FILAS - 1 : fila - 1;
         }
         if (entrada.fuePresionada(KeyEvent.VK_DOWN) || entrada.fuePresionada(KeyEvent.VK_S)) {
-            fila = (fila + 1) % FILAS;
+            fila = fila == FILAS - 1 ? PRIMERA : fila + 1;
         }
         if (entrada.fuePresionada(KeyEvent.VK_LEFT) || entrada.fuePresionada(KeyEvent.VK_A)) {
             cambiar(-1);
@@ -81,8 +86,8 @@ public class EscenaOpciones extends Escena {
         if (!entrada.huboClick()) {
             return;
         }
-        for (int i = 0; i < FILAS; i++) {
-            int y = Y_FILA + i * SEPARACION;
+        for (int i = PRIMERA; i < FILAS; i++) {
+            int y = yDeFila(i);
             if (entrada.getMouseY() >= y - 34 && entrada.getMouseY() <= y + 14
                     && entrada.getMouseX() >= X_FILA && entrada.getMouseX() <= X_FIN_FILA) {
                 fila = i;
@@ -125,21 +130,28 @@ public class EscenaOpciones extends Escena {
         ui.dibujar(g, "Opciones/CuadroOpciones.png", 108, 108);
         TextoPixel.tituloCentrado(g, "Opciones", ANCHO / 2.0, 190, 46, Paleta.ORO, false);
 
-        dibujarFila(g, RESOLUCION, "Resolución", opciones.getNombreResolucion());
+        if (!EN_WEB) {
+            dibujarFila(g, RESOLUCION, "Resolución", opciones.getNombreResolucion());
+        }
         dibujarFila(g, BRILLO, "Brillo", opciones.getBrilloPorcentaje() + "%");
         dibujarFila(g, TEXTO, "Tamaño del texto", opciones.getNombreTexto());
 
         Color colorVolver = fila == VOLVER ? Paleta.ORO : Paleta.HUESO;
         if (fila == VOLVER) {
-            flecha(g, X_FILA - 24, Y_FILA + VOLVER * SEPARACION - 8, false);
+            flecha(g, X_FILA - 24, yDeFila(VOLVER) - 8, false);
         }
-        TextoPixel.izquierda(g, "Volver", X_FILA, Y_FILA + VOLVER * SEPARACION, 24, colorVolver);
+        TextoPixel.izquierda(g, "Volver", X_FILA, yDeFila(VOLVER), 24, colorVolver);
 
         TextoPixel.centrado(g, "↑ ↓ elegir fila     ← → cambiar valor     ESC volver", ANCHO / 2.0, 604, 15, Paleta.PERGAMINO);
     }
 
+    // Altura de una fila: se cuenta desde la primera fila visible
+    private int yDeFila(int indice) {
+        return Y_FILA + (indice - PRIMERA) * SEPARACION;
+    }
+
     private void dibujarFila(Graphics2D g, int indice, String nombre, String valor) {
-        int y = Y_FILA + indice * SEPARACION;
+        int y = yDeFila(indice);
         boolean elegida = indice == fila;
         if (elegida) {
             flecha(g, X_FILA - 24, y - 8, false);

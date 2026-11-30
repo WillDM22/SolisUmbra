@@ -90,6 +90,10 @@ public class EscenaMapa extends Escena {
         if (entrada.fuePresionada(KeyEvent.VK_G)) {
             guardar("Partida guardada.");
         }
+        if (entrada.fuePresionada(KeyEvent.VK_T) && !verDiario) {
+            getContexto().irA(new EscenaArbolHabilidades(recursos, partida));
+            return;
+        }
         if (entrada.fuePresionada(KeyEvent.VK_O) && !verDiario) {
             recursos.getArchivos().guardar(partida);
             getContexto().irA(new EscenaOpciones(recursos, this));
@@ -298,6 +302,7 @@ public class EscenaMapa extends Escena {
         xt = tecla(g, xt, "↑↓", "elegir");
         xt = tecla(g, xt, "ENTER", "avanzar");
         xt = tecla(g, xt, "H", "diario");
+        xt = tecla(g, xt, "T", "habilidades");
         xt = tecla(g, xt, "G", "guardar");
         xt = tecla(g, xt, "O", "opciones");
         tecla(g, xt, "ESC", "menú");

@@ -39,9 +39,12 @@ public class ImagenesUi {
             int minY = imagen.getHeight();
             int maxX = -1;
             int maxY = -1;
+            // Se lee una fila entera por vez (mucho más rápido que pedir los píxeles de a uno, sobre todo en el navegador)
+            int[] fila = new int[imagen.getWidth()];
             for (int y = 0; y < imagen.getHeight(); y++) {
+                imagen.getRGB(0, y, imagen.getWidth(), 1, fila, 0, imagen.getWidth());
                 for (int x = 0; x < imagen.getWidth(); x++) {
-                    if ((imagen.getRGB(x, y) >>> 24) > 20) {
+                    if ((fila[x] >>> 24) > 20) {
                         minX = Math.min(minX, x);
                         maxX = Math.max(maxX, x);
                         minY = Math.min(minY, y);

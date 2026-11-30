@@ -1,5 +1,6 @@
 package juego.entidades;
 
+import estructuras.Arbol;
 import estructuras.ListaEnlazada;
 
 // El héroe humano. Guarda su clase, atributos, vida, maná, energía, oro, su arma, sus puños y
@@ -259,19 +260,21 @@ public final class Jugador {
         return habilidades.tamanio();
     }
 
-    // Código del primer hechizo del catálogo que todavía no se conoce.
-    // Devuelve null si no hay lugar (ya tiene 4) o si ya los conoce todos.
+    // Árbol de habilidades de la clase del héroe (cada llamada arma uno nuevo, es chico)
+    public Arbol<String> getArbolHabilidades() {
+        return ArbolHabilidades.crear(clase);
+    }
+
+    // Códigos de los hechizos que puede aprender ahora (ver ArbolHabilidades)
+    public ListaEnlazada<String> habilidadesDisponibles() {
+        return ArbolHabilidades.disponibles(getArbolHabilidades(), this);
+    }
+
+    // Código del primer hechizo disponible del árbol de SU CLASE.
+    // Devuelve null si no hay lugar (ya tiene 4) o si ya conoce todos los de su clase.
     public String proximaHabilidadPorAprender() {
-        if (habilidades.tamanio() >= MAX_HABILIDADES) {
-            return null;
-        }
-        for (int i = 0; i < CatalogoHabilidades.CANTIDAD; i++) {
-            String codigo = CatalogoHabilidades.codigoPorOrden(i);
-            if (!conoceHabilidad(codigo)) {
-                return codigo;
-            }
-        }
-        return null;
+        ListaEnlazada<String> disponibles = habilidadesDisponibles();
+        return disponibles.estaVacia() ? null : disponibles.obtener(0);
     }
 
     // Getters

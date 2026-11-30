@@ -11,6 +11,9 @@ import juego.graficos.TextoPixel;
 import juego.opciones.Opciones;
 import juego.reglas.EventoNarrativo;
 import juego.reglas.MapaMazmorra;
+import juego.reglas.Partida;
+import juego.reglas.Ranking;
+import juego.reglas.RegistroRanking;
 
 // Objetos compartidos por todas las pantallas: archivos, sprites, eventos y fondos ya dibujados.
 // Se crean una sola vez en Main y se van pasando de una escena a otra.
@@ -22,6 +25,7 @@ public class Recursos {
     private final ImagenesUi ui = new ImagenesUi();
     private final ListaEnlazada<EventoNarrativo> eventos;
     private final Opciones opciones;
+    private final Ranking ranking;
     private BufferedImage fondoBosque;
     private BufferedImage fondoMapa;
     private long semillaFondoMapa = -1;
@@ -32,6 +36,7 @@ public class Recursos {
         this.sprites = new GestorSprites(carpetaAssets);
         this.eventos = archivos.cargarEventos();
         this.opciones = archivos.cargarOpciones();
+        this.ranking = archivos.cargarRanking();
         TextoPixel.setEscala(opciones.getEscalaTexto());
     }
 
@@ -40,6 +45,15 @@ public class Recursos {
     public void aplicarOpciones() {
         TextoPixel.setEscala(opciones.getEscalaTexto());
         archivos.guardarOpciones(opciones);
+    }
+
+    // Anota una partida terminada en el ranking (árbol binario de búsqueda) y lo guarda en ranking.txt.
+    // Devuelve el registro creado para poder mostrar el puntaje y el puesto.
+    public RegistroRanking registrarEnRanking(Partida partida, boolean victoria) {
+        RegistroRanking registro = RegistroRanking.desde(partida, victoria);
+        ranking.agregar(registro);
+        archivos.guardarRanking(ranking);
+        return registro;
     }
 
     // Fondo de bosque para menú, eventos y combates (se dibuja la primera vez que se pide)
@@ -85,6 +99,10 @@ public class Recursos {
 
     public Opciones getOpciones() {
         return opciones;
+    }
+
+    public Ranking getRanking() {
+        return ranking;
     }
 
     public ListaEnlazada<EventoNarrativo> getEventos() {

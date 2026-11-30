@@ -61,6 +61,10 @@ Por eso `Habilidad` no usa los minijuegos: el resultado de un minijuego viaja co
 | **Lista enlazada** | `ListaEnlazada<T>` | Repertorio de hechizos del `Jugador` (máx. 4), opciones de cada `EventoNarrativo`, efectos de cada opción, lista de adyacencia de cada vértice, eventos cargados | Pocos elementos, se recorren siempre de principio a fin, se agregan al final |
 | **Cola enlazada** (FIFO) | `ColaEnlazada<T>` | `Combate`: los turnos (Jugador / Enemigo); `Grafo`: recorrido en anchura | El primero en llegar es el primero en actuar |
 | **Pila enlazada** (LIFO) | `PilaEnlazada<T>` | `Partida`: la ruta de nodos visitados y el diario de decisiones; `Grafo`: recorrido en profundidad | Lo más reciente es lo que importa (último lugar, últimas decisiones) |
+| **Árbol general** | `Arbol<T>` | `ArbolHabilidades`: el árbol de hechizos de cada clase (`EscenaArbolHabilidades`, cofres) | Un hechizo depende de otro y puede haber ramas |
+| **Árbol binario de búsqueda** | `ArbolBinarioBusqueda<T>` | `Ranking`: el salón de la fama ordenado por puntaje (`EscenaRanking`) | Insertar y buscar sin recorrer todo; el recorrido en orden ya entrega la tabla ordenada |
+| **Trie** | `Trie` | `Bestiario`: buscador de enemigos por prefijo (`EscenaBestiario`) | El costo de buscar depende del largo del texto, no de la cantidad de enemigos |
+| **Cadena de Markov** | `CadenaMarkov` | `MapaMazmorra`: el tipo de cada lugar depende del lugar anterior | Evita mapas con demasiados combates o cofres seguidos y se controla con una tabla de pesos |
 
 ## 3. Diagrama de clases (lógica)
 
@@ -120,6 +124,15 @@ classDiagram
     Habilidad <|-- HabilidadFuria
     Habilidad <|-- HabilidadSavia
     Habilidad <|-- HabilidadVeneno
+    Habilidad <|-- HabilidadEscudazo
+    Habilidad <|-- HabilidadGrito
+    Habilidad <|-- HabilidadAliento
+    Habilidad <|-- HabilidadCanalizar
+    Habilidad <|-- HabilidadMaldicion
+    Habilidad <|-- HabilidadZarzas
+    Habilidad <|-- HabilidadCorteza
+    Habilidad <|-- HabilidadPunalada
+    Habilidad <|-- HabilidadRobo
     Jugador o-- Habilidad
     Jugador *-- EstadoVeneno
 
@@ -237,7 +250,7 @@ El recorrido de **un turno del jugador** es:
 
 ### 4.2 El mapa y el grafo
 
-1. `MapaMazmorra(semilla)` crea un `Grafo<NodoMapa>`. Cada `NodoMapa` es un vértice con tipo (calavera, `?`, cofre, jefe), piso y posición en pantalla.
+1. `MapaMazmorra(semilla)` crea un `Grafo<NodoMapa>`. El tipo de cada lugar se sortea con una `CadenaMarkov` (ver `08-evidencia-estructuras.md`). Cada `NodoMapa` es un vértice con tipo (calavera, `?`, cofre, jefe), piso y posición en pantalla.
 2. Los pisos 1 a 6 tienen 2 o 3 lugares. Para cada par de pisos consecutivos se agregan aristas **dirigidas** de izquierda a derecha, y se asegura que ningún lugar quede sin salida ni sin entrada.
 3. `Partida` guarda en una **pila** (`ruta`) los ids visitados; el tope es el lugar actual.
 4. `EscenaMapa` pide `partida.getAdyacentesOrdenados()` (que llama a `grafo.idsAdyacentes(actual)` y ordena los vecinos de arriba hacia abajo) y esos son los únicos destinos elegibles. Dibuja los demás lugares, pero sin anillo blanco.
@@ -297,10 +310,14 @@ OPCION|texto del botón|EFECTO:valor;EFECTO:valor|texto del resultado
 | Lista enlazada propia (hechizos y opciones de evento) | `Jugador.habilidades`, `EventoNarrativo.opciones`; implementación en `ListaEnlazada.java` |
 | Cola enlazada propia para los turnos | `Combate.turnos` |
 | Pila enlazada propia para el historial | `Partida.ruta` y `Partida.diario` |
+| Árbol general propio | `estructuras/Arbol.java` → `ArbolHabilidades`, `EscenaArbolHabilidades` |
+| Árbol binario de búsqueda propio | `estructuras/ArbolBinarioBusqueda.java` → `Ranking`, `RegistroRanking`, `EscenaRanking` |
+| Trie propio | `estructuras/Trie.java` → `Bestiario`, `EscenaBestiario` |
+| Cadena de Markov propia | `estructuras/CadenaMarkov.java` → `MapaMazmorra` (tipos de lugar) |
 | Persistencia con `BufferedReader` y `PrintWriter` | `GestorArchivos` (`guardado.txt`, `opciones.txt` y `eventos.txt`) |
 | Sin `ArrayList`, `Stack`, `Queue` ni arreglos propios | Auditado con `grep`: de `java.util` solo se usa `Random` |
 | Sin lambdas ni streams | Auditado con `grep` (las únicas lambdas están en el kit: `Ventana`, `VerificadorEstructuras`) |
-| Al menos una librería propia | Paquete `estructuras` (4 estructuras genéricas, con interfaces) y `utilidades.Tokenizador` |
+| Al menos una librería propia | Paquete `estructuras` (8 estructuras: lista, pila, cola, grafo, árbol, ABB, trie y cadena de Markov) y `utilidades.Tokenizador` |
 | Pixel-art medieval | Arte propio del equipo en `src/ui` (cargado por `ImagenesUi`, `Fuentes`, `Personajes`); respaldo con sprites hechos con texto y Graphics2D en `juego.graficos` |
 | Cargador de imágenes con respaldo (si falta un archivo no se cae) | `ImagenesUi`, `GestorSprites` |
 | Personaje humano con Fuerza, Destreza, Inteligencia y hasta 4 hechizos (con 4 clases a elegir) | `Jugador`, `Clase`, `Habilidad*` |

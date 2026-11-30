@@ -10,6 +10,7 @@ import juego.graficos.Paleta;
 import juego.graficos.TextoPixel;
 import juego.reglas.Partida;
 import juego.reglas.Registro;
+import juego.reglas.RegistroRanking;
 import motor.Entrada;
 import motor.Escena;
 
@@ -23,6 +24,7 @@ public class EscenaFin extends Escena {
     private final Recursos recursos;
     private final Partida partida;
     private final boolean victoria;
+    private final RegistroRanking registro;
     private double tiempo;
 
     // Constructor
@@ -30,12 +32,17 @@ public class EscenaFin extends Escena {
         this.recursos = recursos;
         this.partida = partida;
         this.victoria = victoria;
+        this.registro = RegistroRanking.desde(partida, victoria);
     }
 
     @Override
     public void actualizar(double dt) {
         tiempo += dt;
         Entrada entrada = getEntrada();
+        if (tiempo > 0.5 && entrada.fuePresionada(KeyEvent.VK_R)) {
+            getContexto().irA(new EscenaRanking(recursos, registro));
+            return;
+        }
         if (tiempo > 0.5 && (entrada.fuePresionada(KeyEvent.VK_ENTER) || entrada.fuePresionada(KeyEvent.VK_SPACE)
                 || entrada.huboClick())) {
             getContexto().irA(new EscenaMenu(recursos));
@@ -76,7 +83,10 @@ public class EscenaFin extends Escena {
             TextoPixel.izquierda(g, "Último registro:", 488, y + 44, 15, Paleta.HUESO);
             TextoPixel.parrafo(g, ultimos.obtener(0).getTexto(), 488, y + 72, 380, 19, Paleta.ORO);
         }
-        TextoPixel.centrado(g, "ENTER para volver al menú", ANCHO / 2.0, victoria ? 632 : 612, 15, Paleta.HUESO);
+        int puesto = recursos.getRanking().puesto(registro);
+        String puntaje = "Puntaje: " + registro.getPuntaje() + (puesto > 0 ? "   (puesto " + puesto + " del ranking)" : "");
+        TextoPixel.centrado(g, puntaje, ANCHO / 2.0, victoria ? 604 : 584, 17, Paleta.ORO);
+        TextoPixel.centrado(g, "ENTER volver al menú   R salón de la fama", ANCHO / 2.0, victoria ? 632 : 612, 15, Paleta.HUESO);
     }
 
     // Una línea del resumen: texto blanco y, a continuación, el dato en dorado

@@ -1,5 +1,6 @@
 package juego.entidades;
 
+import estructuras.ListaEnlazada;
 import java.util.Random;
 
 // Utilidad: crea enemigos. El piso del mapa decide cuáles pueden aparecer y los vuelve más duros.
@@ -69,6 +70,20 @@ public final class FabricaEnemigos {
         }
         enemigo.reforzar(piso);
         return enemigo;
+    }
+
+    // Un ejemplar de cada enemigo del juego (tal como aparece en el piso 1) más el jefe; lo usa el bestiario
+    public static ListaEnlazada<Enemigo> crearTodos() {
+        ListaEnlazada<Enemigo> todos = new ListaEnlazada<>();
+        todos.agregar(crearPorNombre("ESQUELETO", 1));
+        todos.agregar(crearPorNombre("LOBO", 1));
+        todos.agregar(crearPorNombre("GOBLIN", 1));
+        todos.agregar(crearPorNombre("ARANA", 1));
+        todos.agregar(crearPorNombre("BRUJO", 1));
+        todos.agregar(crearPorNombre("ESPECTRO", 1));
+        todos.agregar(crearPorNombre("GOLEM", 1));
+        todos.agregar(crearJefe());
+        return todos;
     }
 
     public static Enemigo crearJefe() {

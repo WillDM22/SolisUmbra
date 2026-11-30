@@ -88,6 +88,13 @@ public class EscenaMenu extends Escena {
         if (entrada.fuePresionada(KeyEvent.VK_ENTER) || entrada.fuePresionada(KeyEvent.VK_SPACE)) {
             confirmar();
         }
+        // Atajos a las pantallas de consulta
+        if (entrada.fuePresionada(KeyEvent.VK_R)) {
+            getContexto().irA(new EscenaRanking(recursos, null));
+        }
+        if (entrada.fuePresionada(KeyEvent.VK_B)) {
+            getContexto().irA(new EscenaBestiario(recursos));
+        }
     }
 
     // Posición (centro) de cada botón: la columna depende del índice (0 y 1 a la izquierda, 2 y 3 a la derecha)
@@ -148,6 +155,7 @@ public class EscenaMenu extends Escena {
             ui.dibujarCentrado(g, "MenuTitulo/" + archivoDe(i) + estado + ".png", centroX(i), centroY(i));
         }
 
+        TextoPixel.centrado(g, "R  salón de la fama      B  bestiario", ANCHO / 2.0, 618, 15, Paleta.HUESO);
         if (tiempoAviso > 0) {
             TextoPixel.centrado(g, aviso, ANCHO / 2.0, 590, 20, new Color(255, 140, 120));
         }

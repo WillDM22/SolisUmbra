@@ -17,9 +17,16 @@ import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -44,6 +51,10 @@ public class VentanaJuego {
     public static final int ANCHO_LOGICO = 1024;
     public static final int ALTO_LOGICO = 640;
     private static final int MAXIMO_PASOS = 12;
+    // En la versión web (navegador) el lanzador define solis.web=true: se dibuja a 30 cuadros por segundo (el navegador
+    // tiene que redibujar toda la ventana en cada cuadro; la lógica del juego va igual de rápido). Allí la "pantalla"
+    // es el cuadro de la página, y la pantalla completa del juego ocupa todo ese cuadro.
+    private static final boolean EN_WEB = Boolean.getBoolean("solis.web");
 
     // Atributos
     private final Motor motor;
@@ -54,6 +65,12 @@ public class VentanaJuego {
     private final Timer reloj;
     private final ImagenesUi ui = new ImagenesUi();
     private Cursor punteroPropio;
+    // Solo en la versión web: F3 muestra dónde cree el juego que está el mouse (una cruz roja y sus coordenadas)
+    private boolean mostrarMouse;
+    // Solo en la versión web: imagen de 1024 x 640 donde se dibuja el juego antes de agrandarlo
+    private BufferedImage cuadro;
+    private int mouseRealX;
+    private int mouseRealY;
     private int resolucionAplicada;
     private long ultimo;
     private double acumulado;
@@ -73,19 +90,93 @@ public class VentanaJuego {
         panel.setFocusable(true);
         panel.setBackground(Color.BLACK);
         panel.addKeyListener(motor.getEntrada());
+        if (EN_WEB) {
+            panel.addKeyListener(new KeyAdapter() {
+                @Override
+                public void keyPressed(KeyEvent e) {
+                    if (e.getKeyCode() == KeyEvent.VK_F3) {
+                        mostrarMouse = !mostrarMouse;
+                    }
+                }
+            });
+        }
         conectarMouse();
 
         marco.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        marco.add(panel);
+        if (EN_WEB) {
+            marco.add(crearContenedorWeb());
+        } else {
+            marco.add(panel);
+        }
         configurarIcono();
         configurarPuntero();
 
-        reloj = new Timer(8, new ActionListener() {
+        reloj = new Timer(EN_WEB ? 33 : 8, new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
                 tick();
             }
         });
+    }
+
+    // Versión web: el juego se dibuja SIEMPRE en su tamaño real (1024 x 640), porque agrandarlo cuadro a cuadro es muy lento
+    // en el navegador. Si la ventana es más grande, el juego queda centrado y el resto se rellena con un fondo del juego
+    // (en vez de franjas negras). Ese fondo está en OTRO panel que casi nunca se vuelve a pintar (solo al cambiar el
+    // tamaño de la ventana), así que no cuesta nada en cada cuadro.
+    private JPanel crearContenedorWeb() {
+        final JPanel contenedor = new JPanel(null) {
+            private BufferedImage relleno;
+
+            @Override
+            public Dimension getPreferredSize() {
+                return panel.getPreferredSize();
+            }
+
+            // Pone el juego en su tamaño preferido (o más chico si la ventana no alcanza), centrado
+            @Override
+            public void doLayout() {
+                Dimension deseado = panel.getPreferredSize();
+                double f = Math.min(1.0, Math.min((double) getWidth() / deseado.width,
+                        (double) getHeight() / deseado.height));
+                int ancho = Math.max(1, (int) Math.round(deseado.width * f));
+                int alto = Math.max(1, (int) Math.round(deseado.height * f));
+                panel.setBounds((getWidth() - ancho) / 2, (getHeight() - alto) / 2, ancho, alto);
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                if (relleno == null || relleno.getWidth() != getWidth() || relleno.getHeight() != getHeight()) {
+                    relleno = crearRellenoWeb(getWidth(), getHeight());
+                }
+                g.drawImage(relleno, 0, 0, null);
+            }
+        };
+        contenedor.setBackground(Color.BLACK);
+        contenedor.add(panel);
+        return contenedor;
+    }
+
+    // Fondo del dungeon agrandado hasta cubrir todo el espacio (sin deformarse, recortando lo que sobra) y oscurecido para
+    // que el juego, que va encima, se distinga. Se arma una sola vez por tamaño de ventana.
+    private BufferedImage crearRellenoWeb(int ancho, int alto) {
+        BufferedImage fondo = new BufferedImage(Math.max(1, ancho), Math.max(1, alto), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = fondo.createGraphics();
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, ancho, alto);
+        BufferedImage origen = ui.obtener("Fondos/FondoDungeon.png");
+        if (origen != null) {
+            double f = Math.max((double) ancho / origen.getWidth(), (double) alto / origen.getHeight());
+            int w = (int) Math.ceil(origen.getWidth() * f);
+            int h = (int) Math.ceil(origen.getHeight() * f);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.drawImage(origen, (ancho - w) / 2, (alto - h) / 2, w, h, null);
+            g.setColor(Color.BLACK);
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.55f));
+            g.fillRect(0, 0, ancho, alto);
+        }
+        g.dispose();
+        return fondo;
     }
 
     // Ícono de la ventana y de la barra de tareas: el logo (src/ui/ico.png) sin su margen transparente
@@ -107,7 +198,7 @@ public class VentanaJuego {
                     && java.awt.Taskbar.getTaskbar().isSupported(java.awt.Taskbar.Feature.ICON_IMAGE)) {
                 java.awt.Taskbar.getTaskbar().setIconImage(icono);
             }
-        } catch (UnsupportedOperationException | SecurityException e) {
+        } catch (UnsupportedOperationException | SecurityException | LinkageError e) {
             // Sin ícono de barra de tareas: se sigue con el de la ventana
         }
     }
@@ -140,11 +231,12 @@ public class VentanaJuego {
             g2.drawImage(original, 0, 0, ancho, alto, null);
             g2.dispose();
 
-            // El punto activo (el que "hace click") es la esquina superior izquierda
+            // El punto activo (el que "hace click") es el CENTRO del dibujo: se apunta con el medio de la luna, no con una
+            // esquina vacía del archivo
             Image imagen = lienzo;
-            punteroPropio = kit.createCustomCursor(imagen, new Point(0, 0), "punteroJuego");
+            punteroPropio = kit.createCustomCursor(imagen, new Point(ancho / 2, alto / 2), "punteroJuego");
             panel.setCursor(punteroPropio);
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             System.err.println("No se pudo preparar el puntero personalizado: " + e.getMessage());
         }
     }
@@ -175,6 +267,11 @@ public class VentanaJuego {
             @Override
             public void mousePressed(MouseEvent e) {
                 if (e.getButton() == MouseEvent.BUTTON1) {
+                    // Cada apretón cuenta como un click nuevo, aunque el aviso de "soltado" anterior se haya perdido
+                    // (en el navegador pasa a veces): si no, el segundo click podía no hacer nada.
+                    entrada.soltarMouse();
+                    mouseRealX = e.getX();
+                    mouseRealY = e.getY();
                     entrada.moverMouse(escalado.aLogicoX(e.getX()), escalado.aLogicoY(e.getY()));
                     entrada.apretarMouse();
                 }
@@ -189,6 +286,8 @@ public class VentanaJuego {
 
             @Override
             public void mouseMoved(MouseEvent e) {
+                mouseRealX = e.getX();
+                mouseRealY = e.getY();
                 // Swing solo avisa "mouseMoved" cuando NINGÚN botón está apretado. Si la Entrada cree que el botón sigue
                 // apretado (se perdió el aviso de "soltado", por ejemplo al reabrir la ventana), acá se corrige.
                 entrada.soltarMouse();
@@ -209,6 +308,10 @@ public class VentanaJuego {
     // y volver a mostrarla; el panel y el Motor siguen siendo los mismos, así que el juego no se reinicia.
     private void aplicarResolucion() {
         resolucionAplicada = opciones.getResolucion();
+        if (EN_WEB) {
+            aplicarResolucionWeb();
+            return;
+        }
         if (marco.isDisplayable()) {
             marco.dispose();
         }
@@ -224,6 +327,34 @@ public class VentanaJuego {
         panel.requestFocusInWindow();
         // Al cerrar y reabrir la ventana se pierde el aviso de "botón soltado": si no se limpia, la Entrada
         // queda creyendo que el botón sigue apretado y no registra ningún click más.
+        motor.getEntrada().soltarMouse();
+    }
+
+    // Versión web: la ventana la maneja el administrador de ventanas de CheerpJ, que ubica la ventana por su cuenta y no
+    // deja cambiar entre "con bordes" y "sin bordes". Por eso no se cierra y se vuelve a abrir (como en la PC): la
+    // ventana es siempre la misma, "Pantalla completa" la MAXIMIZA (ocupa todo el cuadro de la página) y los otros dos
+    // modos le dan su tamaño normal.
+    private void aplicarResolucionWeb() {
+        marco.setResizable(true);
+        if (opciones.esPantallaCompleta()) {
+            if (!marco.isVisible()) {
+                fijarTamanioPanel(1.0);
+                marco.pack();
+                marco.setVisible(true);
+            }
+            marco.setExtendedState(JFrame.MAXIMIZED_BOTH);
+        } else {
+            marco.setExtendedState(JFrame.NORMAL);
+            Rectangle util = areaUtil();
+            // La barra de título de la ventana ocupa unos 24 píxeles de alto
+            double factor = escalado.limitarFactor(util.width, util.height - 24, opciones.getFactorVentana());
+            fijarTamanioPanel(factor);
+            marco.pack();
+            if (!marco.isVisible()) {
+                marco.setVisible(true);
+            }
+        }
+        panel.requestFocusInWindow();
         motor.getEntrada().soltarMouse();
     }
 
@@ -254,11 +385,42 @@ public class VentanaJuego {
     // exclusivo de Java (setFullScreenWindow) porque en Windows, con zoom de pantalla o varios monitores, puede dejar
     // el mouse o el foco mal. Del dibujo se encarga Escalado (franjas negras, sin estirar).
     private void mostrarEnPantallaCompleta() {
-        Rectangle pantalla = dispositivo().getDefaultConfiguration().getBounds();
+        Rectangle pantalla = limitesDePantalla();
         panel.setPreferredSize(new Dimension(pantalla.width, pantalla.height));
         marco.pack();
         marco.setBounds(pantalla);
         marco.setVisible(true);
+    }
+
+    // Tamaño de la "pantalla" donde se muestra el juego. En una PC es el monitor. En la versión web es el cuadro de la
+    // página: Java no siempre lo informa bien, así que la página escribe su tamaño en /str/pantalla.txt ("ancho,alto")
+    // cada vez que cambia, y de ahí se lee. Si ese archivo no está, se usa lo que informa Java.
+    private Rectangle limitesDePantalla() {
+        if (EN_WEB) {
+            Rectangle web = leerPantallaWeb();
+            if (web != null) {
+                return web;
+            }
+        }
+        return dispositivo().getDefaultConfiguration().getBounds();
+    }
+
+    private Rectangle leerPantallaWeb() {
+        File archivo = new File("/str/pantalla.txt");
+        if (!archivo.isFile()) {
+            return null;
+        }
+        try (BufferedReader lector = new BufferedReader(new InputStreamReader(new FileInputStream(archivo), "UTF-8"))) {
+            String[] partes = lector.readLine().split(",");
+            int ancho = Integer.parseInt(partes[0].trim());
+            int alto = Integer.parseInt(partes[1].trim());
+            if (ancho >= 320 && alto >= 200) {
+                return new Rectangle(0, 0, ancho, alto);
+            }
+        } catch (IOException | RuntimeException e) {
+            // Archivo ilegible: se usa el tamaño que informa Java
+        }
+        return null;
     }
 
     // Pantalla donde está (o va a estar) la ventana
@@ -273,7 +435,7 @@ public class VentanaJuego {
     // Parte de la pantalla que no ocupan la barra de tareas ni otras barras del sistema
     private Rectangle areaUtil() {
         GraphicsConfiguration configuracion = dispositivo().getDefaultConfiguration();
-        Rectangle pantalla = configuracion.getBounds();
+        Rectangle pantalla = limitesDePantalla();
         Insets barras = Toolkit.getDefaultToolkit().getScreenInsets(configuracion);
         return new Rectangle(pantalla.x + barras.left, pantalla.y + barras.top,
                 pantalla.width - barras.left - barras.right, pantalla.height - barras.top - barras.bottom);
@@ -295,12 +457,55 @@ public class VentanaJuego {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g2.translate(escalado.getDesplazamientoX(), escalado.getDesplazamientoY());
-        g2.scale(escalado.getFactor(), escalado.getFactor());
-        g2.clipRect(0, 0, ANCHO_LOGICO, ALTO_LOGICO);
-        motor.dibujar(g2);
+        if (EN_WEB && Math.abs(escalado.getFactor() - 1.0) > 0.001) {
+            dibujarAgrandadoEnWeb(g2);
+        } else {
+            g2.translate(escalado.getDesplazamientoX(), escalado.getDesplazamientoY());
+            g2.scale(escalado.getFactor(), escalado.getFactor());
+            g2.clipRect(0, 0, ANCHO_LOGICO, ALTO_LOGICO);
+            motor.dibujar(g2);
+        }
         g2.dispose();
         dibujarBrillo(g);
+        if (mostrarMouse) {
+            dibujarMouse(g);
+        }
+    }
+
+    // Ayuda para la versión web (tecla F3): cruz roja donde el juego cree que está el mouse y sus coordenadas
+    private void dibujarMouse(Graphics g) {
+        Entrada entrada = motor.getEntrada();
+        int x = (int) Math.round(escalado.getDesplazamientoX() + entrada.getMouseX() * escalado.getFactor());
+        int y = (int) Math.round(escalado.getDesplazamientoY() + entrada.getMouseY() * escalado.getFactor());
+        g.setColor(Color.RED);
+        g.drawLine(x - 12, y, x + 12, y);
+        g.drawLine(x, y - 12, x, y + 12);
+        g.setColor(Color.BLACK);
+        g.fillRect(6, 6, 330, 20);
+        g.setColor(Color.YELLOW);
+        g.drawString("juego: " + entrada.getMouseX() + "," + entrada.getMouseY() + "  real: " + mouseRealX + ","
+                + mouseRealY + "  panel: " + panel.getWidth() + "x" + panel.getHeight()
+                + (entrada.mouseAbajo() ? "  [ABAJO]" : ""), 10, 20);
+    }
+
+    // Versión web con la ventana más CHICA que el juego: achicar cada imagen y cada letra por separado, cuadro tras
+    // cuadro, es lento en el navegador. Por eso el juego se dibuja primero en su tamaño real (1024 x 640) sobre una
+    // imagen, y esa imagen se achica UNA sola vez al copiarla a la ventana.
+    private void dibujarAgrandadoEnWeb(Graphics2D g2) {
+        if (cuadro == null) {
+            cuadro = new BufferedImage(ANCHO_LOGICO, ALTO_LOGICO, BufferedImage.TYPE_INT_RGB);
+        }
+        Graphics2D gc = cuadro.createGraphics();
+        gc.setColor(Color.BLACK);
+        gc.fillRect(0, 0, ANCHO_LOGICO, ALTO_LOGICO);
+        gc.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        gc.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        gc.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        gc.clipRect(0, 0, ANCHO_LOGICO, ALTO_LOGICO);
+        motor.dibujar(gc);
+        gc.dispose();
+        g2.drawImage(cuadro, escalado.getDesplazamientoX(), escalado.getDesplazamientoY(),
+                escalado.getAnchoDibujado(), escalado.getAltoDibujado(), null);
     }
 
     // Brillo menor a 100: capa negra translúcida. Mayor a 100: capa blanca muy suave. Solo sobre el juego, no sobre las franjas.

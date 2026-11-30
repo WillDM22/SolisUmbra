@@ -292,6 +292,7 @@ public class EscenaCombate extends Escena {
         } else if (estado == Combate.VICTORIA) {
             if (combate.esJefe()) {
                 recursos.getArchivos().borrarGuardado();
+                recursos.registrarEnRanking(partida, true);
                 getContexto().irA(new EscenaFin(recursos, partida, true));
             } else {
                 getContexto().irA(new EscenaMapa(recursos, partida, true));
@@ -301,6 +302,7 @@ public class EscenaCombate extends Escena {
             getContexto().irA(new EscenaMapa(recursos, partida, true));
         } else if (estado == Combate.DERROTA) {
             recursos.getArchivos().borrarGuardado();
+            recursos.registrarEnRanking(partida, false);
             getContexto().irA(new EscenaFin(recursos, partida, false));
         }
     }
