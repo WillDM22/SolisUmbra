@@ -1,5 +1,8 @@
 # Solis Umbra
 
+[Ver la presentación de Solis Umbra](https://claude.ai/artifact/DQ87DygBEi8Xgh9Ex4eZf9)
+
+
 Roguelike 2D de toma de decisiones con estética de fantasía medieval pixel-art, inspirado en *Peglin*.
 Proyecto final de **Programación II**, desarrollado en equipo.
 
